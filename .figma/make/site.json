@@ -1,0 +1,10 @@
+{
+  "description": "Manage cash flow, inventory, production, sales, and reports in one easy-to-use business app designed for Indonesian small businesses.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

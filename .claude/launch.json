@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "kasto-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["node_modules/vite/bin/vite.js"],
+      "env": { "PORT": "5173", "FIGMA_DEV_SERVER_HOST": "127.0.0.1" },
+      "port": 5173
+    }
+  ]
+}
