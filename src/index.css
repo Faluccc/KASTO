@@ -268,6 +268,8 @@
   button.pnl-row > svg { @apply row-span-2 row-start-1 col-start-3 text-muted; }
   .pnl-row.strong .pnl-label, .pnl-row.strong .pnl-value { @apply font-bold; }
   .pnl-row.sub { @apply pl-4; }
+  .share-track { @apply mb-1 block h-2 w-full basis-full overflow-hidden rounded-full bg-primary-soft; }
+  .share-track > span { @apply block h-full rounded-full bg-chart-1; }
   .pnl-row.sub .pnl-label { @apply text-ink-soft; }  .module-grid { @apply grid grid-cols-1 gap-3; }
   .report-grid { @apply grid grid-cols-2 gap-2; }
   .report-tile { @apply flex min-h-[72px] items-center gap-2 p-2.5 text-left hover:border-primary-border; }

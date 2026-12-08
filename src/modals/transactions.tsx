@@ -2,7 +2,7 @@ import { rupiah, today, type Funding, type Transaction } from '../data'
 import { Icon } from '../components/Icon'
 import { Badge, Btn, DangerZone, Field, Tile } from '../components/ui'
 import { Commerce } from '../forms/Commerce'
-import { cashGroupLabels, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfProduct, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
+import { cashGroupLabels, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfProduct, spendingOfCategory, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
 import { TxList } from '../components/lists'
 import { monthLabel, periodPresets, units } from '../lib/format'
 import { averageCost, moveItem as move } from '../lib/stock'
@@ -23,6 +23,12 @@ export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, 
     {dueSoon.length > 0 && <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Lihat tagihan ({dueSoon.length})</summary>{dueSoon.map(t => <button type="button" className="record" key={t.id} onClick={() => open('transaction', t.id)}><span className="record-text"><strong>{t.title}</strong><small>{t.dueDate ? `Jatuh tempo ${monthLabel(t.dueDate, true)}` : 'Belum ada tanggal; disisihkan untuk berjaga-jaga'}</small></span><strong>{rupiah(t.amount - paid(t))}</strong><Icon name="chevron" size={16}/></button>)}</details>}
     <Field label="Atur cadangan operasional (Rp)"><input name="reserve" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" required defaultValue={reserve}/></Field>
   </>, (_, n) => { setReserve(n('reserve')); done('Cadangan operasional diperbarui.') }, 'Simpan Cadangan')]
+  if (kind === 'drill' && id?.startsWith('spend:')) {
+    // Drill-down Pengeluaran per Kategori (spendingOfCategory di finance.ts).
+    const category = id.slice(6)
+    const list = spendingOfCategory(finance.current, category)
+    return [category, <><div className="detail-row"><span>{list.length} transaksi</span><strong>{rupiah(list.reduce((a, t) => a + t.amount, 0))}</strong></div><TxList list={list} full empty="Tidak ada pengeluaran kategori ini pada periode ini."/></>]
+  }
   if (kind === 'drill' && id?.startsWith('product:')) {
     // Drill-down Laba per Produk: penjualan yang memuat produk ini (salesOfProduct di finance.ts).
     const item = id.slice(8)

@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Transaction } from '../data.ts'
 import {
+  spendingOfCategory, spendingReport,
   NO_PRODUCT, productProfitReport, saleShares, salesOfProduct,
   accountOf, cashFlowReport, cashLineMovements, UNRECORDED_ACCOUNT,
   cashMovements, compareValues, computeFinance, expensesByCategory, fixedAssetsAsOf, fundingAsOf, healthSentence, marginPct, openItemsAsOf, outstandingAsOf,
@@ -334,5 +335,31 @@ describe('Laba per Produk (Fase 4 butir 3)', () => {
   })
   it('drill-down: penjualan yang memuat produk', () => {
     assert.deepEqual(salesOfProduct([mixed, { ...mixed, id: 'N', lines: [{ item: 'B', qty: 1, price: 1 }] }], 'A').map(t => t.id), ['M'])
+  })
+})
+describe('Pengeluaran per Kategori (Fase 4 butir 4)', () => {
+  const s = f.spending
+  it('menghitung Pengeluaran, belanja aset, dan Pembelian; pendanaan tidak ikut', () => {
+    assert.deepEqual(s.rows.map(r => [r.category, r.amount, r.previous]), [
+      ['Belanja aset', 1_500_000, 0], ['Pembelian stok', 800_000, 600_000], [UNCATEGORIZED, 400_000, 0],
+    ])
+    assert.equal(s.total, 2_700_000)
+    assert.equal(s.previousTotal, 600_000)
+  })
+  it('porsi % menjumlah 100 dan kategori terbesar dikenali', () => {
+    assert.equal(Math.round(s.rows.reduce((a, r) => a + (r.sharePct ?? 0), 0)), 100)
+    assert.equal(s.largest?.category, 'Belanja aset')
+  })
+  it('kategori yang dicatat dipakai; prive tidak dihitung sebagai belanja', () => {
+    const list: Transaction[] = [
+      { id: 'a', type: 'Pengeluaran', title: 'a', amount: 100, date: '2026-06-01', category: 'Gaji', flow: 'operation' },
+      { id: 'b', type: 'Pembelian', title: 'b', amount: 50, date: '2026-06-01', category: 'Bahan baku' },
+      { id: 'c', type: 'Pengeluaran', title: 'c', amount: 999, date: '2026-06-01', flow: 'financing', funding: 'drawing' },
+    ]
+    assert.deepEqual(spendingReport(list, []).rows.map(r => r.category), ['Gaji', 'Bahan baku'])
+    assert.deepEqual(spendingOfCategory(list, 'Gaji').map(t => t.id), ['a'])
+  })
+  it('drill-down setiap kategori menjumlah ke kategori itu', () => {
+    for (const r of s.rows) assert.equal(spendingOfCategory(f.current, r.category).reduce((a, t) => a + t.amount, 0), r.amount)
   })
 })

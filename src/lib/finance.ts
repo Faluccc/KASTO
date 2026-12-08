@@ -257,6 +257,39 @@ export function productProfitReport(current: Transaction[], previous: Transactio
 export const salesOfProduct = (sales: Transaction[], item: string) =>
   sales.filter(t => t.type === 'Penjualan' && (item === NO_PRODUCT ? !t.lines?.length && !t.item : t.item === item || t.lines?.some(l => l.item === item)))
 
+// ---------- Pengeluaran per Kategori ----------
+
+/**
+ * Semua uang yang dibelanjakan usaha: Pengeluaran operasional, belanja aset, dan Pembelian stok.
+ * Pendanaan (prive, bayar pokok pinjaman) tidak termasuk karena bukan belanja usaha.
+ */
+const isSpending = (t: Transaction) => (t.type === 'Pengeluaran' && t.flow !== 'financing') || t.type === 'Pembelian'
+/** Kategori belanja: kategori yang dicatat, atau kelompok bawaan bila kosong. */
+export const spendingCategoryOf = (t: Transaction) =>
+  t.category?.trim() || (t.type === 'Pembelian' ? 'Pembelian stok' : t.flow === 'capex' ? 'Belanja aset' : UNCATEGORIZED)
+
+/** Transaksi penyusun satu kategori belanja (drill-down). */
+export const spendingOfCategory = (list: Transaction[], category: string) => list.filter(t => isSpending(t) && spendingCategoryOf(t) === category)
+
+/**
+ * Pengeluaran per kategori (basis transaksi), dibanding periode lalu, urut dari terbesar, dengan porsi %.
+ * Total di sini lebih besar dari beban operasional Laba Rugi karena Pembelian stok dan belanja aset ikut dihitung.
+ */
+export function spendingReport(current: Transaction[], previous: Transaction[]) {
+  const totals = (list: Transaction[]) => {
+    const map = new Map<string, { amount: number; count: number }>()
+    list.filter(isSpending).forEach(t => { const c = spendingCategoryOf(t), row = map.get(c) || { amount: 0, count: 0 }; map.set(c, { amount: row.amount + t.amount, count: row.count + 1 }) })
+    return map
+  }
+  const cur = totals(current), prev = totals(previous)
+  const total = sum([...cur.values()].map(r => r.amount)), previousTotal = sum([...prev.values()].map(r => r.amount))
+  const rows = [...new Set([...cur.keys(), ...prev.keys()])].map(category => ({
+    category, amount: cur.get(category)?.amount || 0, count: cur.get(category)?.count || 0,
+    previous: prev.get(category)?.amount || 0, sharePct: marginPct(cur.get(category)?.amount || 0, total),
+  })).sort((a, b) => b.amount - a.amount || b.previous - a.previous)
+  return { rows, total, previousTotal, largest: rows[0]?.amount ? rows[0] : null }
+}
+
 // ---------- Piutang dan Utang (posisi per tanggal) ----------
 
 /** Total yang sudah dibayar sampai tanggal `asOf` (termasuk). */
@@ -336,6 +369,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const pnlChange = compareValues(pnl, previousPnl)
   const pnlReport = profitAndLossReport(current, previous)
   const productProfit = productProfitReport(current, previous, items)
+  const spending = spendingReport(current, previous)
 
   // Saldo dan arus kas
   const cash = opening + sum(movements.filter(t => t.date <= now).map(cashEffect))
@@ -379,7 +413,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   return {
     inPeriod, current, movements, periodMovements,
     income, expenses,
-    sales, pnl, previousPnl, pnlChange, pnlReport, productProfit, previous, prevRange, health,
+    sales, pnl, previousPnl, pnlChange, pnlReport, productProfit, spending, previous, prevRange, health,
     // nama lama, dipertahankan untuk layar yang sudah ada
     cogs: pnl.cogs, operations: pnl.operatingExpenses, net: pnl.netProfit, previousNet: previousPnl.netProfit,
     cash, priorCash, operatingCash, capex, fcf, cashFlow,
