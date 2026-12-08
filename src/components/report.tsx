@@ -46,7 +46,7 @@ export function BarCompare({ title, rows, labels }: { title: string; rows: BarRo
   const [currentName, previousName] = labels ?? ['Periode ini', previousLabel]
   const max = Math.max(1, ...rows.flatMap(r => [Math.abs(r.current), Math.abs(r.previous)]))
   const width = (v: number) => `${Math.max(v ? 2 : 0, (Math.abs(v) / max) * 100)}%`
-  const summary = rows.map(r => `${r.label}: ${labels ? `${currentName} ` : ''}${rupiah(r.current)}, ${labels ? previousName.toLowerCase() : 'periode lalu'} ${rupiah(r.previous)}`).join('. ')
+  const summary = rows.map(r => `${r.label}: ${labels ? `${currentName} ` : ''}${rupiah(r.current)}, ${labels ? previousName : 'periode lalu'} ${rupiah(r.previous)}`).join('. ')
   return <figure className="panel bar-chart">
     <figcaption className="flex flex-wrap items-center justify-between gap-2"><h2>{title}</h2><span className="legend"><span><i/>{currentName}</span><span><i className="teal-dot"/>{previousName}</span></span></figcaption>
     <p className="sr-only">{summary}.</p>

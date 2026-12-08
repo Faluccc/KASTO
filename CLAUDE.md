@@ -57,7 +57,13 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
   - `drawing` (prive): Pengeluaran yang mengurangi ekuitas, bukan beban.
   - Data lama tanpa `funding`: Pemasukan dianggap setoran modal, Pengeluaran dianggap prive.
 - Neraca: aset (kas + persediaan + piutang + aset tetap) − kewajiban (utang usaha + sisa pinjaman) = aset bersih (ekuitas).
-- Ringkasan Pajak UMKM: baru tempatnya saja (`screens/reports/RingkasanPajak.tsx`). JANGAN menambah tarif, batas omzet, atau rumus pajak sebelum pemilik proyek memberi acuan aturan terkini dari DJP. Catat acuan itu di sini saat sudah ada.
+- Ringkasan Pajak UMKM (`umkmTaxReport` di finance.ts, layar `screens/reports/RingkasanPajak.tsx`): perkiraan PPh final untuk wajib pajak orang pribadi. Acuan dari pemilik proyek (Des 2026): PP 55/2022 sebagaimana diubah PP 20/2026 (Ps 56–59), PMK 164/2023 (Ps 6–7), SP-3/2024 DJP.
+  - Tarif 0,5% dari peredaran bruto; berlaku bila bruto tahun sebelumnya ≤ Rp4,8 miliar. Batas waktu untuk orang pribadi dihapus PP 20/2026.
+  - Rp500 juta pertama per tahun pajak tidak kena pajak, dihitung kumulatif sejak Januari; pajak bulan = 0,5% × bagian yang melewati batas pada bulan itu.
+  - Peredaran bruto = Penjualan sebelum diskon (pakai total rincian bila lebih besar) + Pemasukan non-pendanaan, menurut tanggal transaksi (termasuk penjualan belum dibayar).
+  - Batas setor tanggal 15 bulan berikutnya. SPT Tahunan tetap wajib walau di bawah Rp500 juta.
+  - Keputusan pemilik: usaha belum punya NPWP dan bukan PKP, jadi layar menyebut "perkiraan, bukan tagihan resmi" dan tidak menghitung PPN. Omzet suami-istri digabung dengan satu batas Rp500 juta. Tampilan per bulan dan per tahun.
+  - Jangan mengubah tarif atau batas tanpa acuan aturan baru dari pemilik proyek.
 
 ## Aturan
 - Bahasa UI: Bahasa Indonesia, nada ramah dan sederhana. Pengguna adalah pemilik UMKM, bukan akuntan.

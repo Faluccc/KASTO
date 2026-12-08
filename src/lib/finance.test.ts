@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import type { Transaction } from '../data.ts'
 import {
   breakEvenOf, budgetFactor, budgetReport,
+  taxDueDate, taxGrossOf, taxGrossTransactions, umkmTaxReport, umkmTaxYear,
   inventoryReport, qtyAsOf, stockMovesIn, unitsOut,
   equityAsOf,
   ageOf, agingItems, agingReport, NO_PARTY, totalOutstandingAsOf,
@@ -589,5 +590,90 @@ describe('Anggaran vs Realisasi', () => {
     assert.equal(empty.hasBudget, false)
     assert.equal(empty.sales.usedPct, null)
     assert.equal(f.budgetVsActual.hasBudget, false)
+  })
+})
+
+describe('Ringkasan Pajak UMKM (PP 20/2026, PMK 164/2023)', () => {
+  const tx = (id: string, date: string, amount: number, extra: Partial<Transaction> = {}): Transaction => ({ id, type: 'Penjualan', title: id, amount, date, ...extra })
+  const JT = 1_000_000
+
+  it('peredaran bruto: penjualan sebelum potongan, pemasukan usaha ikut, pendanaan dan pengeluaran tidak', () => {
+    assert.equal(taxGrossOf(tx('D', '2026-01-05', 18_000, { lines: [{ item: 'A', qty: 2, price: 10_000 }] })), 20_000)
+    assert.equal(taxGrossOf(tx('S', '2026-01-05', 50_000)), 50_000)
+    assert.equal(taxGrossOf(tx('I', '2026-01-05', 30_000, { type: 'Pemasukan' })), 30_000)
+    assert.equal(taxGrossOf(tx('L', '2026-01-05', 9_000_000, { type: 'Pemasukan', flow: 'financing', funding: 'loan' })), 0)
+    assert.equal(taxGrossOf(tx('B', '2026-01-05', 40_000, { type: 'Pembelian' })), 0)
+    assert.equal(taxGrossOf(tx('E', '2026-01-05', 40_000, { type: 'Pengeluaran' })), 0)
+  })
+
+  it('penjualan yang belum dibayar tetap dihitung pada bulan transaksinya', () => {
+    const y = umkmTaxYear([tx('K', '2026-03-10', 70_000, { paid: 0, payments: [{ date: '2026-04-02', amount: 70_000 }] })], 2026)
+    assert.equal(y.months[2].gross, 70_000)
+    assert.equal(y.months[3].gross, 0)
+  })
+
+  it('di bawah Rp500 juta setahun: tidak ada pajak', () => {
+    const r = umkmTaxReport([tx('A', '2026-01-10', 40 * JT), tx('B', '2026-02-10', 60 * JT)], '2026-02-28')
+    assert.equal(r.yearToDate.gross, 100 * JT)
+    assert.equal(r.yearToDate.tax, 0)
+    assert.equal(r.freeLeft, 400 * JT)
+    assert.equal(r.freeUsedPct, 20)
+    assert.equal(r.crossedIn, null)
+  })
+
+  it('contoh PMK 164/2023: bruto Rp1,2 miliar setahun, Rp700 juta kena pajak, pajak Rp3,5 juta', () => {
+    const list = Array.from({ length: 12 }, (_, i) => tx(`M${i}`, `2026-${String(i + 1).padStart(2, '0')}-15`, 100 * JT))
+    const r = umkmTaxReport(list, '2026-12-31')
+    assert.equal(r.yearToDate.gross, 1_200 * JT)
+    assert.equal(r.yearToDate.taxable, 700 * JT)
+    assert.equal(r.yearToDate.tax, 3_500_000)
+    // Januari-Mei kumulatif baru Rp500 juta: belum kena pajak. Juni pertama kali kena.
+    assert.deepEqual(r.months.map(m => m.tax), [0, 0, 0, 0, 0, 500_000, 500_000, 500_000, 500_000, 500_000, 500_000, 500_000])
+    assert.equal(r.crossedIn, '2026-06')
+    assert.equal(r.freeLeft, 0)
+  })
+
+  it('bulan yang melewati Rp500 juta hanya dikenai pajak atas kelebihannya', () => {
+    const r = umkmTaxReport([tx('A', '2026-01-10', 450 * JT), tx('B', '2026-02-10', 100 * JT)], '2026-02-28')
+    assert.equal(r.thisMonth.taxable, 50 * JT)
+    assert.equal(r.thisMonth.tax, 250_000)
+    assert.equal(r.thisMonth.cumulative, 550 * JT)
+    assert.equal(r.thisMonth.dueDate, '2026-03-15')
+  })
+
+  it('batas Rp500 juta dimulai lagi tiap Januari', () => {
+    const r = umkmTaxReport([tx('A', '2025-11-10', 600 * JT), tx('B', '2026-01-10', 100 * JT)], '2026-01-31')
+    assert.equal(r.yearToDate.tax, 0)
+    assert.equal(r.previousYearGross, 600 * JT)
+  })
+
+  it('batas setor tanggal 15 bulan berikutnya, Desember ke Januari tahun berikutnya', () => {
+    assert.equal(taxDueDate('2026-06'), '2026-07-15')
+    assert.equal(taxDueDate('2026-12'), '2027-01-15')
+  })
+
+  it('pembanding: bulan lalu (Januari dibanding Desember tahun lalu) dan rentang yang sama tahun lalu', () => {
+    const list = [tx('A', '2025-12-05', 8 * JT), tx('B', '2026-01-05', 10 * JT), tx('C', '2025-01-20', 3 * JT), tx('D', '2026-02-01', 99 * JT)]
+    const r = umkmTaxReport(list, '2026-01-31')
+    assert.equal(r.thisMonth.gross, 10 * JT)
+    assert.equal(r.previousMonth.gross, 8 * JT)
+    assert.equal(r.months.length, 1)
+    assert.equal(r.yearToDate.gross, 10 * JT)
+    assert.equal(r.previousYearToDate.gross, 3 * JT)
+    assert.deepEqual(r.previousYearMonths, [3 * JT])
+  })
+
+  it('tarif 0,5% hanya bila bruto tahun lalu tidak lebih dari Rp4,8 miliar', () => {
+    assert.equal(umkmTaxReport([tx('A', '2025-06-01', 4_800 * JT)], '2026-03-31').eligible, true)
+    assert.equal(umkmTaxReport([tx('A', '2025-06-01', 4_800 * JT + 1)], '2026-03-31').eligible, false)
+    assert.equal(umkmTaxReport([tx('A', '2026-02-01', 4_900 * JT)], '2026-03-31').overLimit, true)
+  })
+
+  it('computeFinance: bruto bulan akhir periode = transaksi penyusunnya, dan total per bulan cocok dengan tahun', () => {
+    const list = taxGrossTransactions(fixtureTransactions, END.slice(0, 7))
+    assert.ok(list.length > 0)
+    assert.equal(f.tax.thisMonth.gross, list.reduce((a, t) => a + taxGrossOf(t), 0))
+    assert.equal(f.tax.yearToDate.gross, f.tax.months.reduce((a, m) => a + m.gross, 0))
+    assert.equal(f.tax.yearToDate.gross, f.tax.thisMonth.cumulative)
   })
 })

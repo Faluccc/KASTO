@@ -1,5 +1,5 @@
 import { agingLabels, type computeFinance } from './finance.ts'
-import { monthLabel, percentText, units } from './format.ts'
+import { monthLabel, monthName, percentText, units } from './format.ts'
 import { rupiah } from '../data.ts'
 
 // Tabel ekspor tiap laporan (untuk PDF dan CSV) dan teks ringkas untuk dibagikan.
@@ -14,7 +14,7 @@ export type Cell = string | number
 export type ExportTable = { report: string; title: string; period: string; summary: string[]; head: string[]; rows: Cell[][]; money: number[] }
 
 /** Laporan yang bisa diekspor. Laporan HPP memakai halaman HPP sendiri, jadi belum diekspor. */
-export const exportableReports = ['Laba Rugi', 'Arus Kas', 'Laba per Produk', 'Piutang', 'Utang', 'Pengeluaran per Kategori', 'Laporan Penjualan', 'Persediaan', 'Neraca', 'Perubahan Modal', 'Titik Impas', 'Anggaran vs Realisasi']
+export const exportableReports = ['Laba Rugi', 'Arus Kas', 'Laba per Produk', 'Piutang', 'Utang', 'Pengeluaran per Kategori', 'Laporan Penjualan', 'Persediaan', 'Neraca', 'Perubahan Modal', 'Titik Impas', 'Anggaran vs Realisasi', 'Ringkasan Pajak']
 
 const range = (start: string, end: string) => `${monthLabel(start, true)} – ${monthLabel(end, true)}`
 
@@ -94,6 +94,12 @@ export function reportExport(report: string, f: Finance, ctx: { business: string
         ...r.rows.map(x => [x.category, Math.round(x.budget), x.actual, percentText(x.usedPct), status(x)]),
         ['Total pengeluaran', Math.round(r.spending.budget), r.spending.actual, percentText(r.spending.usedPct), ''],
       ] }
+    }
+    case 'Ringkasan Pajak': {
+      const t = f.tax
+      return { ...base, period: `Januari – ${monthName(t.thisMonth.month)}`, head: ['Bulan', 'Omzet', 'Omzet sejak Januari', 'Kena pajak', 'Perkiraan PPh final', 'Batas setor'], money: [1, 2, 3, 4],
+        summary: [`Perkiraan PPh final ${rupiah(t.yearToDate.tax)} dari omzet ${rupiah(t.yearToDate.gross)}`, `Sisa batas bebas pajak ${rupiah(t.freeLeft)}`, 'Perkiraan saja, bukan tagihan resmi (PP 55/2022 jo. PP 20/2026, PMK 164/2023)'],
+        rows: [...t.months.map(m => [monthName(m.month), m.gross, m.cumulative, m.taxable, m.tax, m.tax > 0 ? monthLabel(m.dueDate, true) : '-']), ['Total', t.yearToDate.gross, '', t.yearToDate.taxable, t.yearToDate.tax, '']] }
     }
     default: return null
   }

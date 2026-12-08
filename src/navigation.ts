@@ -23,7 +23,7 @@ export const reportInfo: Record<string, { text: string; simple: boolean }> = {
   'Perubahan Modal': { text: 'Bagaimana modal pemilik bertambah atau berkurang.', simple: false },
   'Titik Impas': { text: 'Penjualan minimum agar usaha tidak rugi.', simple: false },
   'Anggaran vs Realisasi': { text: 'Target dan batas belanja dibanding kenyataan.', simple: false },
-  'Ringkasan Pajak': { text: 'Segera hadir. Menunggu aturan terbaru dari DJP.', simple: false },
+  'Ringkasan Pajak': { text: 'Perkiraan pajak UMKM 0,5% per bulan dan per tahun.', simple: false },
 }
 
 export const txIcon: Record<string, string> = { Penjualan: 'cart', Pembelian: 'bag', Pemasukan: 'incoming', Pengeluaran: 'receipt', Transfer: 'arrows' }

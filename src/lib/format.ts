@@ -27,6 +27,10 @@ export const percentText = (value: number | null) => (value === null ? '—' : `
 export const monthLabel = (date: string, year = false) =>
   new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) }).format(new Date(`${date}T12:00:00`))
 
+/** Nama bulan dari 'YYYY-MM': "Juni 2026", atau "Jun" bila `short`. */
+export const monthName = (month: string, short = false) =>
+  new Intl.DateTimeFormat('id-ID', short ? { month: 'short' } : { month: 'long', year: 'numeric' }).format(new Date(`${month}-15T12:00:00`))
+
 /** Pilihan cepat periode: [label, mulai, akhir], dihitung dari `now`. */
 export const periodPresets = (now = today()): [string, string, string][] => {
   const monthStart = `${now.slice(0, 7)}-01`

@@ -585,6 +585,86 @@ export function balanceSheet(input: { transactions: Transaction[]; opening: numb
 }
 export type BalanceSheet = ReturnType<typeof balanceSheet>
 
+// ---------- Ringkasan Pajak UMKM (perkiraan PPh final) ----------
+// Acuan (dicatat juga di CLAUDE.md): PP 55/2022 sebagaimana diubah PP 20/2026 Pasal 56–58,
+// PMK 164/2023 Pasal 6–7, dan SP-3/2024 DJP. Hanya untuk wajib pajak orang pribadi.
+
+/** Tarif PPh final UMKM: 0,5% dari peredaran bruto (PP 55/2022 jo. PP 20/2026 Ps 56 ayat 2). */
+export const UMKM_TAX_RATE = 0.005
+/** Peredaran bruto orang pribadi yang tidak dikenai pajak, per tahun pajak (PMK 164/2023 Ps 6 ayat 3–4). */
+export const UMKM_TAX_FREE = 500_000_000
+/** Batas peredaran bruto setahun untuk memakai tarif 0,5%, dinilai dari tahun sebelumnya (PP 20/2026 Ps 56 ayat 1, Ps 58 ayat 1a). */
+export const UMKM_GROSS_LIMIT = 4_800_000_000
+
+/**
+ * Peredaran bruto satu transaksi. Penjualan dihitung sebelum potongan harga (Ps 58 ayat 1b),
+ * jadi bila rincian barang lebih besar dari total, rinciannya yang dipakai. Pemasukan usaha
+ * lain ikut dihitung. Pendanaan (pinjaman, setoran modal) dan pengeluaran tidak.
+ * Dasar waktunya tanggal transaksi, termasuk penjualan yang belum dibayar.
+ */
+export function taxGrossOf(t: Transaction) {
+  if (t.type === 'Penjualan') return Math.max(t.amount, sum((t.lines ?? []).map(l => l.qty * l.price)))
+  if (t.type === 'Pemasukan' && t.flow !== 'financing') return t.amount
+  return 0
+}
+
+/** Transaksi yang menyusun peredaran bruto pada bulan 'YYYY-MM'. */
+export const taxGrossTransactions = (transactions: Transaction[], month: string) =>
+  transactions.filter(t => t.date.startsWith(month) && taxGrossOf(t) > 0)
+
+/** Batas setor PPh final bulan 'YYYY-MM': tanggal 15 bulan berikutnya (PMK 164/2023 Ps 7 ayat 2). */
+export const taxDueDate = (month: string) => {
+  const [y, m] = month.split('-').map(Number)
+  return m === 12 ? `${y + 1}-01-15` : `${y}-${String(m + 1).padStart(2, '0')}-15`
+}
+
+/**
+ * Perkiraan PPh final per bulan dalam satu tahun pajak. Peredaran bruto dijumlahkan sejak Januari;
+ * Rp500 juta pertama tidak dikenai pajak, dan pajak hanya untuk bagian yang melewatinya
+ * (PMK 164/2023 Ps 6 ayat 6). Pajak tiap bulan dibulatkan ke rupiah.
+ */
+export function umkmTaxYear(transactions: Transaction[], year: number) {
+  let cumulative = 0, taxedBefore = 0
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const month = `${year}-${String(i + 1).padStart(2, '0')}`
+    const gross = sum(taxGrossTransactions(transactions, month).map(taxGrossOf))
+    cumulative += gross
+    const taxedSoFar = Math.max(0, cumulative - UMKM_TAX_FREE)
+    const taxable = taxedSoFar - taxedBefore
+    taxedBefore = taxedSoFar
+    return { month, gross, cumulative, taxable, tax: Math.round(taxable * UMKM_TAX_RATE), dueDate: taxDueDate(month) }
+  })
+  return { year, months, gross: cumulative }
+}
+export type TaxMonth = ReturnType<typeof umkmTaxYear>['months'][number]
+
+/**
+ * Ringkasan Pajak UMKM per bulan `asOf` (akhir periode) dan per tahun berjalan (Januari s.d. bulan itu).
+ * Pembanding: bulan sebelumnya, dan rentang bulan yang sama tahun lalu.
+ * `eligible` = peredaran bruto tahun lalu tidak lebih dari Rp4,8 miliar.
+ */
+export function umkmTaxReport(transactions: Transaction[], asOf: string) {
+  const year = Number(asOf.slice(0, 4)), index = Number(asOf.slice(5, 7)) - 1
+  const current = umkmTaxYear(transactions, year), previousYear = umkmTaxYear(transactions, year - 1)
+  const months = current.months.slice(0, index + 1)
+  const thisMonth = months[index]
+  const previousMonth = index ? current.months[index - 1] : previousYear.months[11]
+  const total = (list: TaxMonth[]) => ({ gross: sum(list.map(m => m.gross)), taxable: sum(list.map(m => m.taxable)), tax: sum(list.map(m => m.tax)) })
+  const yearToDate = total(months), previousYearToDate = total(previousYear.months.slice(0, index + 1))
+  return {
+    year, thisMonth, previousMonth, months, yearToDate, previousYearToDate,
+    /** Omzet tahun lalu per bulan, sejajar dengan `months` (untuk grafik). */
+    previousYearMonths: previousYear.months.slice(0, index + 1).map(x => x.gross),
+    freeLeft: Math.max(0, UMKM_TAX_FREE - yearToDate.gross),
+    freeUsedPct: (yearToDate.gross / UMKM_TAX_FREE) * 100,
+    crossedIn: months.find(m => m.taxable > 0)?.month ?? null,
+    previousYearGross: previousYear.gross,
+    eligible: previousYear.gross <= UMKM_GROSS_LIMIT,
+    overLimit: yearToDate.gross > UMKM_GROSS_LIMIT,
+  }
+}
+export type UmkmTaxReport = ReturnType<typeof umkmTaxReport>
+
 // ---------- Ringkasan untuk aplikasi ----------
 
 export type FinanceInput = {
@@ -622,6 +702,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const spending = spendingReport(current, previous)
   const breakEven = breakEvenReport(current, previous, { start, end }, prevRange)
   const budgetVsActual = budgetReport(budget, current, previous, { start, end })
+  const tax = umkmTaxReport(transactions, end)
 
   // Saldo dan arus kas
   const cash = opening + sum(movements.filter(t => t.date <= now).map(cashEffect))
@@ -678,7 +759,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   return {
     inPeriod, current, movements, periodMovements,
     income, expenses,
-    sales, pnl, previousPnl, pnlChange, pnlReport, productProfit, spending, previous, prevRange, health, breakEven, budgetVsActual,
+    sales, pnl, previousPnl, pnlChange, pnlReport, productProfit, spending, previous, prevRange, health, breakEven, budgetVsActual, tax,
     // nama lama, dipertahankan untuk layar yang sudah ada
     cogs: pnl.cogs, operations: pnl.operatingExpenses, net: pnl.netProfit, previousNet: previousPnl.netProfit,
     cash, priorCash, operatingCash, capex, fcf, cashFlow,

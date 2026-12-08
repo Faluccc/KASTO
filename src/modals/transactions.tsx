@@ -2,11 +2,11 @@ import { rupiah, today, type Funding, type Transaction } from '../data'
 import { Icon } from '../components/Icon'
 import { Badge, Btn, DangerZone, Field, Tile } from '../components/ui'
 import { Commerce } from '../forms/Commerce'
-import { agingItems, agingLabels, cashGroupLabels, fundingKind, spendingCategories, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfProduct, spendingOfCategory, type AgingBucket, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
+import { agingItems, agingLabels, cashGroupLabels, fundingKind, spendingCategories, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfProduct, spendingOfCategory, taxGrossOf, taxGrossTransactions, type AgingBucket, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
 import { TxList } from '../components/lists'
 import { AgingList } from '../screens/reports/Aging'
 import { ExportPanel } from './ExportPanel'
-import { monthLabel, periodPresets, units } from '../lib/format'
+import { monthLabel, monthName, periodPresets, units } from '../lib/format'
 import { averageCost, moveItem as move } from '../lib/stock'
 import { txIcon } from '../navigation'
 import type { ModalBuilder } from './helpers'
@@ -72,6 +72,15 @@ export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, 
     const list = by === 'aging' ? agingItems(report, { bucket: value as AgingBucket }) : agingItems(report, { party: value })
     const title = by === 'aging' ? `${side === 'receivable' ? 'Piutang' : 'Utang'}: ${agingLabels[value as AgingBucket]}` : value
     return [title, <><div className="detail-row"><span>{list.length} tagihan, sisa</span><strong>{rupiah(list.reduce((a, i) => a + i.amount, 0))}</strong></div><AgingList items={list} empty="Tagihan yang masih terbuka ada di kelompok umur lain."/></>]
+  }
+  if (kind === 'drill' && id?.startsWith('tax:')) {
+    // Drill-down Ringkasan Pajak: transaksi penyusun omzet satu bulan (taxGrossTransactions/taxGrossOf di finance.ts).
+    // Nominal = omzet sebelum diskon, jadi bisa lebih besar dari total transaksi.
+    const month = id.slice(4)
+    const list = taxGrossTransactions(transactions, month).map(t => ({ ...t, amount: taxGrossOf(t) }))
+    return [`Omzet ${monthName(month)}`, <><div className="detail-row"><span>{list.length} transaksi</span><strong>{rupiah(list.reduce((a, t) => a + t.amount, 0))}</strong></div>
+      <p className="subtitle">Penjualan ditulis sebelum diskon, sesuai aturan pajak UMKM. Pinjaman dan setoran modal tidak ikut.</p>
+      <TxList list={list} full empty="Tidak ada omzet pada bulan ini."/></>]
   }
   if (kind === 'drill' && id?.startsWith('spend:')) {
     // Drill-down Pengeluaran per Kategori (spendingOfCategory di finance.ts).
