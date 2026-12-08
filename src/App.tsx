@@ -1,108 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { initialItems, initialTransactions, rupiah, today, type Item, type Transaction, type Order, type Recipe } from './data'
 import { monthLabel, subDate, sum, units } from './lib/format'
 import { computeFinance, isIn, isOut, paid, periodChange as changeText, salesBy, unitsSold } from './lib/finance'
 import { averageCost, moveItem } from './lib/stock'
 
-const glyphs: Record<string, ReactNode> = {
-  logo: <><path d="m4 8 8-4 8 4-8 4-8-4Z"/><path d="m4 12 8 4 8-4M4 16l8 4 8-4"/></>,
-  home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path d="M9 21v-7h6v7"/></>,
-  arrows: <><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></>,
-  box: <><path d="m12 3 9 5v8l-9 5-9-5V8l9-5ZM3 8l9 5 9-5m-9 5v8M7.5 5.5l9 5"/></>,
-  factory: <><path d="M3 21V10l6 4V8l6 4V3h4l2 18H3Z"/><path d="M7 18h.01m5 0h.01m5 0h.01"/></>,
-  chart: <><path d="M3 3v18h18M8 16v-4m5 4V8m5 8V5"/></>,
-  cart: <><path d="M2 3h3l3 13h11l3-9H6"/><circle cx="9" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></>,
-  bag: <><rect x="4" y="7" width="16" height="14" rx="2"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></>,
-  calc: <><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8m-7 4h.01m3 0h.01m3 0h.01m-6 4h.01m3 0h.01m3 0h.01m-6 3h.01m3 0h.01m3 0h.01"/></>,
-  users: <><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 5a3 3 0 0 1 0 6m2 3a4 4 0 0 1 3 4v2"/></>,
-  settings: <><circle cx="12" cy="12" r="3"/><path d="m10 3-.7 2.3-2 .9L5 5l-2 3 1.6 1.8v2.4L3 14l2 3 2.3-.9 2 1L10 20h4l.7-2.9 2-1 2.3.9 2-3-1.6-1.8V9.8L21 8l-2-3-2.3 1.2-2-.9L14 3Z"/></>,
-  chevron: <path d="m9 18 6-6-6-6"/>, down: <path d="m6 9 6 6 6-6"/>, back: <path d="m14 18-6-6 6-6"/>,
-  calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></>,
-  bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></>,
-  wallet: <><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 8V6l14-3v2m4 6h-6a2.5 2.5 0 0 0 0 5h6m-5-2.5h.01"/></>,
-  incoming: <path d="M17 7 7 17M7 7v10h10"/>, outgoing: <path d="M7 17 17 7M7 7h10v10"/>,
-  trend: <path d="m3 17 6-6 4 4 7-8m-5 0h5v5"/>, plus: <path d="M12 5v14M5 12h14"/>,
-  receipt: <><path d="M5 3l2 2 2-2 3 2 3-2 2 2 2-2v18l-2-2-2 2-3-2-3 2-2-2-2 2V3Z"/><path d="M9 9h6m-6 4h6"/></>,
-  alert: <><path d="M10.3 4.5 2.7 18a1.5 1.5 0 0 0 1.3 2.2h16a1.5 1.5 0 0 0 1.3-2.2L13.7 4.5a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3h.01"/></>,
-  arrow: <path d="M4 12h15m-6-6 6 6-6 6"/>, search: <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></>,
-  close: <path d="m6 6 12 12M18 6 6 18"/>, check: <path d="m5 12 4 4L19 6"/>, more: <><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
-  store: <><path d="M3 9l2-5h14l2 5v2a3 3 0 0 1-5 2 3 3 0 0 1-4 0 3 3 0 0 1-4 0 3 3 0 0 1-5-2V9Zm2 5v6h14v-6M10 20v-4h4v4M3 9h18"/></>,
-  eye: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></>,
-  cloud: <><path d="M6 18h12a4 4 0 1 0-.6-8 6 6 0 0 0-11.5 1A3.5 3.5 0 0 0 6 18Z"/></>,
-}
-function Icon({ name, size = 20 }: { name: string; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">{glyphs[name] || glyphs.box}</svg>
-}
-const mainNav = [['Beranda', 'home'], ['Transaksi', 'arrows'], ['Stok', 'box'], ['Produksi', 'factory'], ['Laporan', 'chart']]
-const businessNav = [['Penjualan', 'cart'], ['Pembelian', 'bag'], ['HPP', 'calc'], ['Mitra', 'users']]
-const quick = [['Tambah Penjualan', 'cart', 'violet', 'sale'], ['Catat Pengeluaran', 'receipt', 'rose', 'expense'], ['Tambah Pembelian', 'bag', 'blue', 'purchase'], ['Buat Produksi', 'factory', 'mint', 'production']]
-const reportNames = ['Laba Rugi', 'Arus Kas', 'Neraca', 'Laporan Penjualan', 'Persediaan', 'Laporan HPP', 'Piutang', 'Utang']
-const txIcon: Record<string, string> = { Penjualan: 'cart', Pembelian: 'bag', Pemasukan: 'incoming', Pengeluaran: 'receipt', Transfer: 'arrows' }
-
-function Badge({ children, tone = 'mint' }: { children: ReactNode; tone?: string }) { return <span className={`badge ${tone}`}>{children}</span> }
-function Tile({ name, tone }: { name: string; tone: string }) { return <span className={`icon-tile ${tone}`}><Icon name={name} /></span> }
-function Empty({ title, text }: { title: string; text: string }) { return <div className="grid justify-items-center gap-2 py-10 text-center"><Tile name="box" tone="violet"/><strong>{title}</strong><p className="text-sm text-muted">{text}</p></div> }
-function Btn({ children, onClick, icon, secondary, type = 'button', disabled }: { children: ReactNode; onClick?: () => void; icon?: string; secondary?: boolean; type?: 'button' | 'submit'; disabled?: boolean }) {
-  return <button type={type} onClick={onClick} disabled={disabled} className={secondary ? 'btn btn-secondary' : 'btn btn-primary'}>{icon && <Icon name={icon} size={17}/>} {children}</button>
-}
-function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="field"><span>{label}</span>{children}</label> }
-function Dialog({ title, close, full, children, feedback }: { title: string; close: () => void; full?: boolean; children: ReactNode; feedback: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const d = ref.current; d?.showModal(); return () => d?.close() }, [])
-  return <dialog ref={ref} className={`dialog${full ? ' dialog-full' : ''}`} aria-labelledby="modal-heading" onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === e.currentTarget) close() }}>
-    <header className="dialog-header"><h2 id="modal-heading">{title}</h2><button className="icon-button" aria-label="Tutup" autoFocus onClick={close}><Icon name="close"/></button></header>
-    <div className="dialog-body">{children}</div>{feedback}
-  </dialog>
-}
-
-function Trend({ list, start, end }: { list: Transaction[]; start: string; end: string }) {
-  const [series, setSeries] = useState('Semua')
-  const [active, setActive] = useState<number | null>(null)
-  const days = Math.max(1, Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1)
-  const count = Math.min(days, 7)
-  const ticks = count <= 4 ? Array.from({ length: count }, (_, i) => i) : [0, Math.round((count - 1) / 3), Math.round((count - 1) * 2 / 3), count - 1]
-  const buckets = Array.from({ length: count }, (_, i) => {
-    const first = subDate(-Math.floor(i * days / count), start)
-    const last = subDate(1 - Math.floor((i + 1) * days / count), start)
-    const slice = list.filter(t => t.date >= first && t.date <= last)
-    const income = sum(slice.filter(isIn).map(paid)), expense = sum(slice.filter(isOut).map(paid))
-    return { first, income, expense, profit: income - expense }
-  })
-  const step = Math.max(250000, Math.ceil(Math.max(...buckets.flatMap(b => [b.income, b.expense, b.profit])) / 1000000) * 250000)
-  const bottom = series === 'Laba' ? Math.min(0, Math.floor(Math.min(...buckets.map(b => b.profit)) / step) * step) : 0
-  const max = step * 4
-  const xx = (i: number) => buckets.length === 1 ? 275 : 9 + (532 / (buckets.length - 1)) * i
-  const yy = (v: number) => 130 - ((v - bottom) / (max - bottom)) * 122
-  const points = (key: 'income' | 'expense' | 'profit') => buckets.map((b, i) => [xx(i), yy(b[key])])
-  const path = (p: number[][]) => p.map(([x, y], i) => {
-    if (!i) return `M${x},${y}`
-    const [px, py] = p[i - 1], mid = (px + x) / 2
-    return `C${mid},${py} ${mid},${y} ${x},${y}`
-  }).join(' ')
-  const line = points(series === 'Laba' ? 'profit' : series === 'Pengeluaran' ? 'expense' : 'income')
-  const mainColor = series === 'Pengeluaran' ? '#11a69b' : '#5444e8'
-  return <section className="panel chart-panel">
-    <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>Performa Keuangan</h2><p className="subtitle">Pantau arus kas bisnis kamu.</p></div><select className="compact-select" aria-label="Tren keuangan" value={series} onChange={e => { setSeries(e.target.value); setActive(null) }}>{['Semua', 'Pemasukan', 'Pengeluaran', 'Laba'].map(v => <option key={v}>{v}</option>)}</select></div>
-    <div className="chart-frame">
-      <div className="chart-axis">{[4, 3, 2, 1, 0].map(i => { const value = bottom + (max - bottom) * i / 4; return <span key={i}>{value ? `${units(value / 1000000)} jt` : '0'}</span> })}</div>
-      <div className="min-w-0 flex-1">
-        <div className="plot">
-          <svg viewBox="0 0 550 138" preserveAspectRatio="none" aria-label="Grafik tren keuangan" role="img">
-            <defs><linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stopColor={mainColor} stopOpacity=".16"/><stop offset="1" stopColor={mainColor} stopOpacity=".015"/></linearGradient></defs>
-            {[8, 38.5, 69, 99.5, 130].map(y => <path key={y} d={`M0 ${y}H550`} stroke="#e8eaf3" strokeDasharray="4 4" vectorEffect="non-scaling-stroke"/>)}
-            {line.length > 1 && <path d={`${path(line)} L${line.at(-1)?.[0]},130 L${line[0][0]},130 Z`} fill="url(#trend-fill)"/>}
-            {series === 'Semua' && <path d={path(points('expense'))} fill="none" stroke="#11a69b" strokeWidth="2" vectorEffect="non-scaling-stroke"/>}
-            <path d={path(line)} fill="none" stroke={mainColor} strokeWidth="2.5" vectorEffect="non-scaling-stroke"/>
-            {line.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={active === i ? 4 : 2.6} fill="white" stroke={mainColor} strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>)}
-          </svg>
-          {active !== null && buckets[active] && <div className="chart-tooltip">{monthLabel(buckets[active].first)} · {rupiah(series === 'Laba' ? buckets[active].profit : series === 'Pengeluaran' ? buckets[active].expense : buckets[active].income)}</div>}
-        </div>
-        <div className="chart-dates">{ticks.map(i => <button type="button" aria-pressed={active === i} key={buckets[i].first} onClick={() => setActive(active === i ? null : i)}>{monthLabel(buckets[i].first)}</button>)}</div>
-      </div>
-    </div>
-    <div className="legend">{(series === 'Semua' ? ['Pemasukan', 'Pengeluaran'] : [series]).map(v => <span key={v}><i className={v === 'Pengeluaran' ? 'teal-dot' : ''}/>{v}</span>)}</div>
-  </section>
-}
+import { Icon } from './components/Icon'
+import { Avatar, Badge, Brand, Btn, Dialog, Empty, Field, Password, Search, Tile } from './components/ui'
+import { Trend } from './charts/Trend'
+import { Commerce } from './forms/Commerce'
+import { ProductionForm } from './forms/ProductionForm'
+import { RecipeForm } from './forms/RecipeForm'
+import { businessNav, mainNav, quick, reportIcons, reportNames, txIcon } from './navigation'
 
 type Modal = { kind: string; id?: string }
 export default function App() {
@@ -207,14 +115,13 @@ export default function App() {
       return <>{!embedded && pageHead('Harga Pokok Produksi', 'Bandingkan biaya produksi per unit dengan harga jual.', page === 'Laporan HPP' ? periodsButton : undefined)}<section className="panel padded">{!completed.length ? <Empty title="Belum ada hasil produksi." text="Selesaikan satu batch produksi untuk melihat HPP aktual."/> : completed.map(o => { const product = items.find(i => i.id === o.product); const hpp = o.good ? (o.total || 0) / o.good : 0; const price = product?.price || 0; return <button className="record" key={o.id} onClick={() => open('hpp', o.id)}><Tile name="calc" tone="violet"/><span className="record-text"><strong>{product?.name}</strong><small>{o.id} · Total biaya {rupiah(o.total || 0)} · Harga jual {rupiah(price)}</small></span><span className="record-amount"><strong>{o.good ? rupiah(hpp) : '—'} / unit</strong><Badge tone={price < hpp ? 'rose' : 'mint'}>Margin {price && o.good ? `${units((price - hpp) / price * 100)}%` : '—'}</Badge></span></button> })}{!embedded && <Btn secondary icon="factory" onClick={() => go('Produksi')}>Ke Produksi</Btn>}</section></>
     }
     if (page === 'Laporan') {
-      const icons = ['chart', 'arrows', 'wallet', 'cart', 'box', 'calc', 'incoming', 'outgoing']
       return <>{pageHead('Laporan Keuangan', 'Lihat semua laporan dalam satu halaman, atau buka laporan yang ingin kamu fokuskan.', periodsButton)}
         <details className="panel mb-5 px-3">
           <summary className="cursor-pointer rounded-lg py-3 font-semibold text-[#4937cb]">Pilih satu laporan</summary>
-          <div className="report-grid pb-3">{reportNames.map((name, i) => <button key={name} className="panel report-tile" onClick={() => go(name)}><Tile name={icons[i]} tone={i % 2 ? 'mint' : 'violet'}/><strong>{name.replace('Laporan ', '')}</strong></button>)}</div>
+          <div className="report-grid pb-3">{reportNames.map((name, i) => <button key={name} className="panel report-tile" onClick={() => go(name)}><Tile name={reportIcons[i]} tone={i % 2 ? 'mint' : 'violet'}/><strong>{name.replace('Laporan ', '')}</strong></button>)}</div>
         </details>
         <div className="grid gap-6">{reportNames.map((name, i) => <section key={name} aria-labelledby={`report-${i}`}>
-          <div className="mb-2 flex items-center gap-2"><Tile name={icons[i]} tone={i % 2 ? 'mint' : 'violet'}/><h2 className="min-w-0 flex-1" id={`report-${i}`}>{name.replace('Laporan ', '')}</h2><button className="text-link" aria-label={`Buka laporan ${name.replace('Laporan ', '')}`} onClick={() => go(name)}>Buka <Icon name="chevron" size={16}/></button></div>
+          <div className="mb-2 flex items-center gap-2"><Tile name={reportIcons[i]} tone={i % 2 ? 'mint' : 'violet'}/><h2 className="min-w-0 flex-1" id={`report-${i}`}>{name.replace('Laporan ', '')}</h2><button className="text-link" aria-label={`Buka laporan ${name.replace('Laporan ', '')}`} onClick={() => go(name)}>Buka <Icon name="chevron" size={16}/></button></div>
           {name === 'Neraca' && <p className="subtitle mb-2">Posisi bisnis saat ini, bukan saldo historis untuk periode terpilih.</p>}
           {name === 'Persediaan' && <p className="subtitle mb-2">Stok saat ini; riwayat pergerakan mengikuti periode terpilih.</p>}
           {content(name, true)}
@@ -336,71 +243,4 @@ export default function App() {
     <nav className="bottom-nav" aria-label="Navigasi utama">{mainNav.map(([label, icon]) => <button key={label} aria-current={page === label ? 'page' : inReport && label === 'Laporan' ? 'location' : undefined} onClick={() => go(label)}><span><Icon name={icon} size={21}/></span>{label}</button>)}</nav>
     {modal && detail ? <Dialog key={`${modal.kind}-${modal.id || ''}`} title={String(detail[0])} full={['splash','welcome','register','login','forgot','setup','configuration','pos'].includes(modal.kind)} close={() => setModal(null)} feedback={toast}>{detail[1]}</Dialog> : toast}
   </div>
-}
-
-function Brand() { return <div className="brand"><span><Icon name="logo" size={25}/></span><div><strong>KASTO</strong><small>KAS DAN STOK</small></div></div> }
-function Avatar({ name }: { name: string }) { return <span className="avatar">{name.split(' ').slice(0,2).map(n => n[0]).join('').toUpperCase()}</span> }
-function Search({ value, set, placeholder }: { value: string; set: (v: string) => void; placeholder: string }) { return <label className="search"><Icon name="search" size={18}/><input type="search" aria-label={placeholder} placeholder={placeholder} value={value} onChange={e => set(e.target.value)}/></label> }
-function Password({ label, name }: { label: string; name: string }) { const [show, setShow] = useState(false); return <Field label={label}><span className="password"><input name={name} type={show ? 'text' : 'password'} minLength={8} required placeholder="Minimal 8 karakter"/><button type="button" className="icon-button" aria-label={`${show ? 'Sembunyikan' : 'Tampilkan'} ${label.toLowerCase()}`} aria-pressed={show} onClick={() => setShow(!show)}><Icon name="eye" size={19}/></button></span></Field> }
-
-function Commerce({ kind, items, partners, cancel, save }: { kind: string; items: Item[]; partners: { name: string; type: string }[]; cancel: () => void; save: (entry: Omit<Transaction,'id'>) => void }) {
-  const purchase = kind === 'purchase'
-  const [rows, setRows] = useState<{ item: string; qty: number; price: number }[]>([])
-  const [term, setTerm] = useState('')
-  const [tier, setTier] = useState('Konsumen')
-  const [payment, setPayment] = useState('Tunai')
-  const [discount, setDiscount] = useState(0)
-  const [partial, setPartial] = useState(0)
-  const [error, setError] = useState('')
-  const available = items.filter(i => purchase || i.type !== 'Bahan Baku')
-  const priceFor = (i: Item, type: string) => purchase ? Math.round(i.cost) : type === 'Reseller' ? Math.round((i.price || 0) * .9) : i.price || 0
-  const add = (id: string) => { const i = items.find(x => x.id === id); if (!i) return; setRows(prev => prev.some(x => x.item === id) ? prev.map(x => x.item === id ? { ...x, qty:x.qty+1 } : x) : [...prev,{ item:id,qty:1,price:priceFor(i,tier) }]) }
-  const subtotal = sum(rows.map(l => l.qty * l.price)), total = Math.max(0, subtotal - discount), amountPaid = payment === 'Kredit' ? partial : total
-  return <form className="form-stack" onSubmit={e => {
-    e.preventDefault(); const f = new FormData(e.currentTarget); const party = String(f.get('party') || '').trim() || 'Pelanggan umum'
-    if (!rows.length) return setError('Tambahkan setidaknya satu item.')
-    if (rows.some(l => l.qty <= 0 || l.price < 0)) return setError('Periksa jumlah dan harga setiap item.')
-    if (!purchase && rows.some(l => l.qty > (items.find(i => i.id === l.item)?.qty || 0))) return setError('Ada jumlah yang melebihi stok tersedia.')
-    if (discount > subtotal || amountPaid > total) return setError('Diskon atau pembayaran melebihi jumlah yang sesuai.')
-    const date = String(f.get('date'))
-    const dueDate = String(f.get('dueDate') || '')
-    if (dueDate && dueDate < date) return setError('Jatuh tempo tidak boleh sebelum tanggal transaksi.')
-    save({ type:purchase?'Pembelian':'Penjualan', title:`${purchase?'Pembelian':'Penjualan'} · ${party}`, amount:total, paid:amountPaid, party, date, dueDate: dueDate || undefined, method:payment, channel:String(f.get('channel') || ''), lines:rows, cost:purchase?0:sum(rows.map(l => l.qty * (items.find(i => i.id === l.item)?.cost || 0))) })
-  }}>
-    <div className="form-grid"><Field label={purchase ? 'Supplier' : 'Pelanggan'}><input name="party" required={purchase} list="commerce-partners" placeholder={purchase ? 'Nama supplier' : 'Pelanggan umum'}/><datalist id="commerce-partners">{partners.filter(p => p.type === (purchase ? 'Supplier' : 'Reseller')).map((p,i) => <option key={i}>{p.name}</option>)}</datalist></Field><Field label="Tanggal"><input type="date" required name="date" defaultValue={today()}/></Field></div>
-    {!purchase && <div className="form-grid"><Field label="Jenis harga"><select value={tier} onChange={e => { const value = e.target.value; setTier(value); setRows(prev => prev.map(l => ({ ...l,price:priceFor(items.find(i => i.id === l.item)!,value) }))) }}><option>Konsumen</option><option>Reseller</option></select></Field><Field label="Saluran"><select name="channel"><option>Toko</option><option>Online</option><option>Reseller</option></select></Field></div>}
-    {kind === 'pos' ? <><Search value={term} set={setTerm} placeholder="Cari produk POS…"/><div className="pos-grid">{available.filter(i => i.name.toLowerCase().includes(term.toLowerCase())).map(i => <button type="button" key={i.id} onClick={() => add(i.id)}><Icon name="box"/><strong>{i.name}</strong><span>{rupiah(priceFor(i,tier))} · {units(i.qty)} {i.unit}</span></button>)}</div>{!available.some(i => i.name.toLowerCase().includes(term.toLowerCase())) && <Empty title="Produk tidak ditemukan." text="Coba kata kunci lain."/>}</> : <Field label={purchase ? 'Tambahkan barang' : 'Tambahkan produk'}><select value="" onChange={e => add(e.target.value)}><option value="">Pilih item</option>{available.map(i => <option value={i.id} key={i.id}>{i.name} ({units(i.qty)} {i.unit})</option>)}</select></Field>}
-    {rows.map(l => <div className="line-item" key={l.item}><strong>{items.find(i => i.id === l.item)?.name}</strong><Field label="Jumlah"><input type="number" required min=".001" step="any" value={l.qty || ''} onChange={e => setRows(prev => prev.map(x => x.item === l.item ? { ...x,qty:Number(e.target.value) } : x))}/></Field><Field label="Harga (Rp)"><input type="number" required min="0" step="1" readOnly={!purchase} value={l.price} onChange={e => setRows(prev => prev.map(x => x.item === l.item ? { ...x,price:Number(e.target.value) } : x))}/></Field><button className="icon-button" type="button" aria-label={`Hapus ${items.find(i => i.id === l.item)?.name}`} onClick={() => setRows(prev => prev.filter(x => x.item !== l.item))}><Icon name="close" size={17}/></button></div>)}
-    <div className="form-grid">{!purchase && <Field label="Diskon (Rp)"><input type="number" min="0" step="1" value={discount} onChange={e => setDiscount(Number(e.target.value))}/></Field>}<Field label="Pembayaran"><select value={payment} onChange={e => setPayment(e.target.value)}>{['Tunai','Transfer Bank','QRIS','Kredit'].map(x => <option key={x}>{x}</option>)}</select></Field>{payment === 'Kredit' && <Field label="Dibayar sekarang (Rp)"><input type="number" min="0" step="1" value={partial} onChange={e => setPartial(Number(e.target.value))}/></Field>}</div>
-    {purchase && payment === 'Kredit' && amountPaid < total && <Field label="Jatuh tempo tagihan"><input name="dueDate" type="date" required/></Field>}
-    <div className="calculation"><div><span>Subtotal</span><strong>{rupiah(subtotal)}</strong></div>{discount > 0 && <div><span>Diskon</span><strong>−{rupiah(discount)}</strong></div>}<div><span>Total</span><strong>{rupiah(total)}</strong></div><div><span>Terbayar</span><strong>{rupiah(amountPaid)}</strong></div><div><span>Sisa pembayaran</span><strong>{rupiah(total - amountPaid)}</strong></div></div>{error && <p className="form-error" role="alert">{error}</p>}<div className="form-footer"><Btn secondary onClick={cancel}>Batal</Btn><Btn type="submit" disabled={rows.length === 0}>{kind === 'pos' ? 'Checkout' : purchase ? 'Simpan Pembelian' : 'Konfirmasi Penjualan'}</Btn></div>
-  </form>
-}
-
-function RecipeForm({ initial, items, cancel, save }: { initial?: Recipe; items: Item[]; cancel: () => void; save: (r: Recipe) => void }) {
-  const [ingredients,setIngredients] = useState(initial?.ingredients || [])
-  const [error,setError] = useState('')
-  return <form className="form-stack" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); if (!ingredients.length || ingredients.some(x => x.qty <= 0)) return setError('Tambahkan bahan dengan jumlah lebih dari nol.'); save({ id:initial?.id || `R-${Date.now()}`, name:String(f.get('name')).trim(), product:String(f.get('product')), ingredients }) }}>
-    <Field label="Nama resep"><input name="name" defaultValue={initial?.name} required/></Field><Field label="Produk jadi"><select name="product" defaultValue={initial?.product || ''} required><option value="">Pilih produk</option>{items.filter(i => i.type === 'Produk Jadi').map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field>
-    <Field label="Tambah bahan baku"><select value="" onChange={e => { const id=e.target.value; if (id && !ingredients.some(l => l.item===id)) setIngredients([...ingredients,{item:id,qty:1}]) }}><option value="">Pilih bahan</option>{items.filter(i => i.type === 'Bahan Baku').map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field>
-    {ingredients.map(l => { const i = items.find(x => x.id===l.item); return <div className="line-item recipe-line" key={l.item}><strong>{i?.name}</strong><Field label={`${i?.unit} per unit produk`}><input type="number" min=".001" step="any" required value={l.qty || ''} onChange={e => setIngredients(prev => prev.map(x => x.item===l.item ? {...x,qty:Number(e.target.value)} : x))}/></Field><button className="icon-button" type="button" aria-label={`Hapus ${i?.name}`} onClick={() => setIngredients(prev => prev.filter(x => x.item!==l.item))}><Icon name="close"/></button></div> })}
-    <div className="calculation"><div><span>Perkiraan bahan per unit</span><strong>{rupiah(sum(ingredients.map(l => l.qty*(items.find(i=>i.id===l.item)?.cost || 0))))}</strong></div></div>{error && <p role="alert" className="form-error">{error}</p>}<div className="form-footer"><Btn secondary onClick={cancel}>Batal</Btn><Btn type="submit">Simpan Resep</Btn></div>
-  </form>
-}
-
-function ProductionForm({ items, recipes, cancel, save }: { items: Item[]; recipes: Recipe[]; cancel: () => void; save: (order: Pick<Order,'product'|'recipe'|'target'|'materials'>) => void }) {
-  const [product,setProduct] = useState('')
-  const [recipe,setRecipe] = useState('')
-  const [target,setTarget] = useState(0)
-  const materials = (recipes.find(r => r.id === recipe)?.ingredients || []).map(m => ({...m,qty:Math.round(m.qty*target*10000)/10000}))
-  const insufficient = materials.some(m => m.qty > (items.find(i=>i.id===m.item)?.qty || 0))
-  return <form className="form-stack" onSubmit={e => { e.preventDefault(); if (product && recipe && target > 0 && !insufficient) save({product,recipe,target,materials}) }}>
-    <Field label="Produk jadi"><select value={product} required onChange={e => {setProduct(e.target.value);setRecipe('')}}><option value="">Pilih produk</option>{items.filter(i=>i.type==='Produk Jadi').map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></Field>
-    <Field label="Resep"><select required value={recipe} onChange={e => setRecipe(e.target.value)}><option value="">Pilih resep</option>{recipes.filter(r=>r.product===product).map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
-    {product && !recipes.some(r=>r.product===product) && <p className="form-error">Produk ini belum punya resep. Tambahkan resep di menu Produksi.</p>}
-    <Field label="Target produksi (unit)"><input min="1" step="1" type="number" required value={target || ''} onChange={e => setTarget(Number(e.target.value))}/></Field>
-    {materials.length > 0 && <div className="calculation">{materials.map(m => { const raw=items.find(i=>i.id===m.item); return <div key={m.item}><span>{raw?.name}</span><strong>{units(m.qty)} / {units(raw?.qty || 0)} {raw?.unit}</strong></div> })}</div>}
-    {insufficient && <p className="form-error" role="alert">Stok bahan tidak mencukupi. Kurangi target atau tambah stok terlebih dahulu.</p>}
-    <div className="form-footer"><Btn secondary onClick={cancel}>Batal</Btn><Btn type="submit" disabled={!recipe || !target || insufficient}>Konfirmasi Produksi</Btn></div>
-  </form>
 }
