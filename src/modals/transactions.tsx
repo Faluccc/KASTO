@@ -2,7 +2,7 @@ import { rupiah, today, type Funding, type Transaction } from '../data'
 import { Icon } from '../components/Icon'
 import { Badge, Btn, DangerZone, Field, Tile } from '../components/ui'
 import { Commerce } from '../forms/Commerce'
-import { agingItems, agingLabels, cashGroupLabels, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfProduct, spendingOfCategory, type AgingBucket, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
+import { agingItems, agingLabels, cashGroupLabels, fundingKind, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfProduct, spendingOfCategory, type AgingBucket, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
 import { TxList } from '../components/lists'
 import { AgingList } from '../screens/reports/Aging'
 import { monthLabel, periodPresets, units } from '../lib/format'
@@ -24,6 +24,28 @@ export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, 
     {dueSoon.length > 0 && <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Lihat tagihan ({dueSoon.length})</summary>{dueSoon.map(t => <button type="button" className="record" key={t.id} onClick={() => open('transaction', t.id)}><span className="record-text"><strong>{t.title}</strong><small>{t.dueDate ? `Jatuh tempo ${monthLabel(t.dueDate, true)}` : 'Belum ada tanggal; disisihkan untuk berjaga-jaga'}</small></span><strong>{rupiah(t.amount - paid(t))}</strong><Icon name="chevron" size={16}/></button>)}</details>}
     <Field label="Atur cadangan operasional (Rp)"><input name="reserve" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" required defaultValue={reserve}/></Field>
   </>, (_, n) => { setReserve(n('reserve')); done('Cadangan operasional diperbarui.') }, 'Simpan Cadangan')]
+  if (kind === 'drill' && id === 'stockdiff') {
+    // Selisih stok di Neraca (balanceSheet di finance.ts): nilai di daftar Stok vs stok menurut catatan.
+    const { assets, equity } = finance.balance
+    return ['Selisih catatan stok', <>
+      <div className="detail-row"><span>Nilai stok di daftar Stok</span><strong>{rupiah(assets.stock)}</strong></div>
+      <div className="detail-row"><span>Stok menurut catatan (pembelian − HPP)</span><strong>{rupiah(assets.stock - equity.stockDifference)}</strong></div>
+      <div className="detail-row font-semibold"><span>Selisih</span><strong>{equity.stockDifference > 0 ? '+' : ''}{rupiah(equity.stockDifference)}</strong></div>
+      <p className="subtitle">Selisih ini muncul bila nilai stok di daftar Stok tidak berasal dari pembelian yang dicatat. Penyebab yang umum: stok awal yang dimasukkan saat Tambah Item, stok opname, barang rusak atau hilang, atau biaya pokok di penjualan berbeda dari biaya rata-rata stok.</p>
+      <p className="subtitle">Selisih tidak mengubah laba. Neraca menampilkannya terpisah agar terlihat, bukan disembunyikan di dalam modal.</p>
+    </>]
+  }
+  if (kind === 'drill' && id && (id === 'capex' || id.startsWith('fund:'))) {
+    // Drill-down Neraca dan Perubahan Modal: belanja aset (fixedAssetsAsOf) atau pendanaan per jenis (fundingKind).
+    const [, fund, scope] = id.split(':')
+    const asOf = finance.balance.asOf
+    const inScope = (t: Transaction) => scope === 'period' ? t.date >= start && t.date <= end : t.date <= asOf
+    const list = transactions.filter(t => inScope(t) && (id === 'capex' ? t.flow === 'capex' && t.type === 'Pengeluaran' : fundingKind(t) === fund))
+    const title = id === 'capex' ? 'Aset tetap (belanja aset)' : fund === 'loan' ? 'Pinjaman' : fund === 'equity' ? 'Setoran modal' : 'Prive'
+    return [title, <><div className="detail-row"><span>{list.length} transaksi{scope === 'period' ? ' pada periode ini' : ' sampai hari ini'}</span><strong>{rupiah(list.reduce((a, t) => a + (isIn(t) ? t.amount : -t.amount) * (id === 'capex' || fund === 'drawing' ? -1 : 1), 0))}</strong></div>
+      {fund === 'loan' && <p className="subtitle">Pinjaman masuk menambah sisa pinjaman, pembayaran pokok menguranginya. Bunga dicatat sebagai pengeluaran biasa.</p>}
+      <TxList list={list} full empty={id === 'capex' ? 'Catat lewat Pengeluaran, lalu pilih Belanja aset di Pengaturan lanjutan.' : 'Catat lewat Pemasukan atau Pengeluaran, lalu pilih Pendanaan di Pengaturan lanjutan.'}/></>]
+  }
   if (kind === 'drill' && id && (id.startsWith('aging:') || id.startsWith('party:'))) {
     // Drill-down Piutang/Utang: tagihan terbuka per umur atau per pihak (agingItems di finance.ts).
     const [by, side, ...rest] = id.split(':'), value = rest.join(':')

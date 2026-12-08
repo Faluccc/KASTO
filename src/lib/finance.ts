@@ -387,6 +387,60 @@ export function fundingAsOf(transactions: Transaction[], asOf: string) {
   }
 }
 
+// ---------- Modal pemilik dan Neraca ----------
+
+/**
+ * Modal pemilik menurut catatan sampai `asOf`:
+ * modal awal (saldo kas awal) + setoran modal + laba bersih sejak awal − prive.
+ */
+export function equityAsOf(transactions: Transaction[], opening: number, asOf: string) {
+  const { contributions, drawings } = fundingAsOf(transactions, asOf)
+  const profit = profitAndLoss(transactions.filter(t => t.date <= asOf)).netProfit
+  return { opening, contributions, profit, drawings, equity: opening + contributions + profit - drawings }
+}
+
+/**
+ * Laporan Perubahan Modal untuk periode `start`–`end`:
+ * modal awal periode + setoran modal + laba bersih − prive = modal akhir periode.
+ * Modal awal periode = modal sampai sehari sebelum `start` (untuk usaha baru = saldo kas awal).
+ */
+export function capitalChangeReport(transactions: Transaction[], opening: number, start: string, end: string) {
+  const before = equityAsOf(transactions, opening, subDate(1, start))
+  const after = equityAsOf(transactions, opening, end)
+  return {
+    beginning: before.equity,
+    contributions: after.contributions - before.contributions,
+    profit: after.profit - before.profit,
+    drawings: after.drawings - before.drawings,
+    ending: after.equity,
+  }
+}
+export type CapitalChange = ReturnType<typeof capitalChangeReport>
+
+/**
+ * Neraca per `asOf`: Aset = Kewajiban + Ekuitas.
+ * - Aset: kas + persediaan (nilai stok saat ini) + piutang + aset tetap (belanja aset, belum disusutkan).
+ * - Kewajiban: utang usaha + sisa pinjaman.
+ * - Ekuitas: modal pemilik dari equityAsOf(), ditambah `stockDifference`.
+ * `stockDifference` = selisih antara nilai stok di daftar Stok dan stok menurut catatan (pembelian − HPP),
+ * misalnya stok awal yang belum dicatat sebagai modal, stok opname, atau barang rusak.
+ * Selisih ini ditampilkan terpisah, tidak disembunyikan di dalam modal.
+ */
+export function balanceSheet(input: { transactions: Transaction[]; opening: number; asOf: string; cash: number; stockValue: number }) {
+  const { transactions, opening, asOf, cash, stockValue } = input
+  const receivables = totalOutstandingAsOf(openItemsAsOf(transactions, asOf, 'receivable'), asOf)
+  const payables = totalOutstandingAsOf(openItemsAsOf(transactions, asOf, 'payable'), asOf)
+  const fixedAssets = fixedAssetsAsOf(transactions, asOf)
+  const { loanBalance } = fundingAsOf(transactions, asOf)
+  const assets = { cash, stock: stockValue, receivables, fixedAssets, total: cash + stockValue + receivables + fixedAssets }
+  const liabilities = { payables, loans: loanBalance, total: payables + loanBalance }
+  const capital = equityAsOf(transactions, opening, asOf)
+  const stockDifference = assets.total - liabilities.total - capital.equity
+  const equity = { capital: capital.equity, stockDifference, total: capital.equity + stockDifference }
+  return { asOf, assets, liabilities, equity, capital }
+}
+export type BalanceSheet = ReturnType<typeof balanceSheet>
+
 // ---------- Ringkasan untuk aplikasi ----------
 
 export type FinanceInput = {
@@ -458,6 +512,12 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const totalAssets = cash + stockValue + receivableTotal + fixedAssets
   const liabilities = payableTotal + funding.loanBalance
   const netAssets = totalAssets - liabilities
+  // Neraca lengkap (Aset = Kewajiban + Ekuitas) hari ini, pembanding modal per akhir periode lalu,
+  // dan Perubahan Modal untuk periode terpilih.
+  const balance = balanceSheet({ transactions, opening, asOf: now, cash, stockValue })
+  const previousCapital = equityAsOf(transactions, opening, prevRange.end).equity
+  const capitalChange = capitalChangeReport(transactions, opening, start, end)
+  const previousCapitalChange = capitalChangeReport(transactions, opening, prevRange.start, prevRange.end)
 
   // Kartu Kesehatan Bisnis di halaman Laporan
   const health = {
@@ -475,6 +535,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
     receivables, payables, receivablesAtEnd, payablesAtEnd, aging, dueSoon, dueTotal, availableCash,
     low, stockValue,
     receivableTotal, payableTotal, fixedAssets, funding, totalAssets, liabilities, netAssets,
+    balance, previousCapital, capitalChange, previousCapitalChange,
   }
 }
 export type Finance = ReturnType<typeof computeFinance>

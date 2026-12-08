@@ -258,10 +258,20 @@
   .bar { @apply block h-3 rounded-full bg-chart-1; }
   .bar.previous { @apply bg-chart-2; }
   .bar.negative { @apply bg-danger; }
+  /* Neraca: batang bertumpuk; tiap bagian dipisah garis putih, dan legenda selalu menulis nama dan nilainya */
+  .stack-bar { @apply mt-1 flex h-4 w-full overflow-hidden rounded-full bg-line; }
+  .stack-bar > span { @apply block h-full border-r-2 border-surface last:border-r-0; }
+  .stack-legend { @apply mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink-soft; }
+  .stack-legend li { @apply flex items-center gap-1.5; }
+  .stack-legend i { @apply size-2.5 rounded-full; }
+  .tone-1 { @apply bg-chart-1; } .tone-2 { @apply bg-chart-2; } .tone-3 { @apply bg-info; }
+  .tone-4 { @apply bg-warning; } .tone-5 { @apply bg-danger; } .tone-6 { @apply bg-success; }
+  .balance-check { @apply mt-2 flex items-start gap-2 text-caption font-semibold text-ink-soft; }
+  .balance-check svg { @apply mt-0.5 shrink-0 text-success; }
   .bar-value { @apply shrink-0 text-caption text-muted tabular-nums; }
   .pnl-list { @apply px-3 pb-2; }
   .pnl-row { @apply grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-line py-2.5 text-left last:border-b-0; }
-  button.pnl-row { @apply grid-cols-[minmax(0,1fr)_auto_16px] hover:bg-primary-subtle; }
+  button.pnl-row { @apply min-h-11 grid-cols-[minmax(0,1fr)_auto_16px] hover:bg-primary-subtle; }
   .pnl-label { @apply text-body; }
   .pnl-value { @apply text-right text-body font-semibold tabular-nums; }
   .pnl-meta { @apply col-span-2 flex flex-wrap items-center gap-x-1 text-caption text-muted; }

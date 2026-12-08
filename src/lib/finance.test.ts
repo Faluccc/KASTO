@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Transaction } from '../data.ts'
 import {
+  equityAsOf,
   ageOf, agingItems, agingReport, NO_PARTY, totalOutstandingAsOf,
   spendingOfCategory, spendingReport,
   NO_PRODUCT, productProfitReport, saleShares, salesOfProduct,
@@ -9,7 +10,7 @@ import {
   cashMovements, compareValues, computeFinance, expensesByCategory, fixedAssetsAsOf, fundingAsOf, healthSentence, marginPct, openItemsAsOf, outstandingAsOf,
   paidAsOf, periodChange, pnlLineTransactions, previousPeriod, profitAndLoss, profitAndLossReport, UNCATEGORIZED,
 } from './finance.ts'
-import { END, fixtureInput, fixtureTransactions, NOW, RESERVE, START } from './finance.fixture.ts'
+import { END, fixtureInput, fixtureItems, fixtureTransactions, NOW, OPENING, RESERVE, START } from './finance.fixture.ts'
 import { averageCost, moveItem } from './stock.ts'
 
 const f = computeFinance(fixtureInput)
@@ -410,5 +411,55 @@ describe('Aging Piutang dan Utang', () => {
     for (const b of p.buckets) assert.equal(agingItems(p, { bucket: b.key }).reduce((a, i) => a + i.amount, 0), b.amount)
     assert.equal(agingItems(p, { party: NO_PARTY }).length, 2)
     assert.equal(agingItems(p, { party: 'Lain' }).length, 0)
+  })
+})
+
+describe('Neraca dan Perubahan Modal', () => {
+  const extra: Transaction[] = [
+    { id: 'M1', type: 'Pemasukan', title: 'Setoran modal', amount: 1_000_000, date: '2026-06-02', flow: 'financing', funding: 'equity' },
+    { id: 'L2', type: 'Pengeluaran', title: 'Bayar pokok pinjaman', amount: 500_000, date: '2026-06-25', flow: 'financing', funding: 'loan' },
+    { id: 'D1', type: 'Pengeluaran', title: 'Prive', amount: 200_000, date: '2026-06-28', flow: 'financing', funding: 'drawing' },
+  ]
+  const g = computeFinance({ ...fixtureInput, transactions: [...fixtureTransactions, ...extra] })
+  it('modal = saldo kas awal + setoran + laba sejak awal − prive', () => {
+    assert.deepEqual(equityAsOf(fixtureTransactions, OPENING, NOW), { opening: 1_000_000, contributions: 0, profit: 500_000, drawings: 0, equity: 1_500_000 })
+    assert.equal(equityAsOf([...fixtureTransactions, ...extra], OPENING, NOW).equity, 1_500_000 + 1_000_000 - 200_000)
+  })
+  it('perubahan modal: modal awal periode + setoran + laba − prive = modal akhir', () => {
+    assert.deepEqual(f.capitalChange, { beginning: 1_200_000, contributions: 0, profit: 300_000, drawings: 0, ending: 1_500_000 })
+    const c = g.capitalChange
+    assert.deepEqual([c.contributions, c.profit, c.drawings], [1_000_000, 300_000, 200_000])
+    assert.equal(c.beginning + c.contributions + c.profit - c.drawings, c.ending)
+  })
+  it('laba di perubahan modal sama dengan laba bersih Laba Rugi periode itu', () => {
+    assert.equal(f.capitalChange.profit, f.pnl.netProfit)
+    assert.equal(f.previousCapitalChange.profit, f.previousPnl.netProfit)
+  })
+  it('modal awal periode = modal akhir periode sebelumnya', () => {
+    assert.equal(f.capitalChange.beginning, f.previousCapitalChange.ending)
+    assert.equal(f.previousCapital, f.capitalChange.beginning)
+    assert.equal(f.previousCapitalChange.beginning, OPENING)
+  })
+  it('aset = kewajiban + ekuitas', () => {
+    for (const b of [f.balance, g.balance]) {
+      assert.equal(b.assets.total, b.liabilities.total + b.equity.total)
+      assert.equal(b.assets.total, b.assets.cash + b.assets.stock + b.assets.receivables + b.assets.fixedAssets)
+    }
+    assert.deepEqual(f.balance.assets, { cash: 2_200_000, stock: 10_000, receivables: 200_000, fixedAssets: 1_500_000, total: 3_910_000 })
+    assert.deepEqual(f.balance.liabilities, { payables: 900_000, loans: 2_000_000, total: 2_900_000 })
+    assert.equal(f.balance.equity.total, f.netAssets)
+  })
+  it('selisih stok = nilai stok di daftar Stok − (pembelian − HPP), bukan selisih lain', () => {
+    // Pembelian 1.400.000, HPP 900.000: stok menurut catatan 500.000, di daftar Stok 10.000.
+    assert.equal(f.balance.equity.capital, 1_500_000)
+    assert.equal(f.balance.equity.stockDifference, 10_000 - (1_400_000 - 900_000))
+    // Setoran modal, cicilan pinjaman, dan prive tidak mengubah selisih stok.
+    assert.equal(g.balance.equity.stockDifference, f.balance.equity.stockDifference)
+  })
+  it('bila nilai stok sesuai catatan, tidak ada selisih', () => {
+    const items = [{ ...fixtureItems[0], qty: 500, cost: 1_000 }]
+    const h = computeFinance({ ...fixtureInput, items })
+    assert.equal(h.balance.equity.stockDifference, 0)
+    assert.equal(h.balance.equity.total, h.balance.equity.capital)
   })
 })
