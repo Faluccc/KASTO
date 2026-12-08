@@ -36,7 +36,6 @@ export function RingkasanPajak() {
   const [view, setView] = useState('Per bulan')
   const r = finance.tax
   const m = r.thisMonth
-  const freeLeftMonth = Math.max(0, UMKM_TAX_FREE - m.cumulative)
   const drill = (month: string) => () => open('drill', `tax:${month}`)
   const rate = percentText(UMKM_TAX_RATE * 100)
 
@@ -69,7 +68,7 @@ export function RingkasanPajak() {
       ? `Perkiraan PPh final ${monthName(m.month)} ${rupiah(m.tax)}, disetor paling lambat ${monthLabel(m.dueDate, true)}.`
       : m.cumulative > UMKM_TAX_FREE
         ? `Tidak ada omzet baru yang kena pajak pada ${monthName(m.month)}.`
-        : `Belum ada pajak terutang. Omzet sejak Januari ${rupiah(m.cumulative)}, masih ${rupiah(freeLeftMonth)} di bawah batas bebas pajak.`
+        : `Belum ada pajak terutang. Omzet sejak Januari ${rupiah(m.cumulative)}, masih ${rupiah(m.freeLeft)} di bawah batas bebas pajak.`
     return <div className="report-stack">
       {head}
       <section className="panel padded report-summary">
@@ -90,7 +89,7 @@ export function RingkasanPajak() {
       <Lines id="tax-month" title="Cara menghitung" lines={[
         { label: 'Omzet bulan ini', value: rupiah(m.gross), onClick: drill(m.month), hint: 'Lihat transaksinya', meta: 'Penjualan sebelum diskon + pemasukan usaha. Pinjaman dan setoran modal tidak ikut.' },
         { label: 'Omzet sejak Januari', value: rupiah(m.cumulative) },
-        { label: 'Sisa batas bebas pajak', value: rupiah(freeLeftMonth), meta: `Batas ${rupiah(UMKM_TAX_FREE)} per tahun` },
+        { label: 'Sisa batas bebas pajak', value: rupiah(m.freeLeft), meta: `Batas ${rupiah(UMKM_TAX_FREE)} per tahun` },
         { label: 'Bagian yang kena pajak', value: rupiah(m.taxable), meta: 'Hanya omzet yang melewati batas bebas pajak' },
         { label: `Perkiraan PPh final (${rate})`, value: rupiah(m.tax), strong: true },
         { label: 'Batas setor', value: m.tax > 0 ? monthLabel(m.dueDate, true) : 'Tidak ada', meta: m.tax > 0 ? 'Tanggal 15 bulan berikutnya' : 'Belum ada pajak yang perlu disetor untuk bulan ini' },

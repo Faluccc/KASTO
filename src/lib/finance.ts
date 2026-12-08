@@ -632,7 +632,7 @@ export function umkmTaxYear(transactions: Transaction[], year: number) {
     const taxedSoFar = Math.max(0, cumulative - UMKM_TAX_FREE)
     const taxable = taxedSoFar - taxedBefore
     taxedBefore = taxedSoFar
-    return { month, gross, cumulative, taxable, tax: Math.round(taxable * UMKM_TAX_RATE), dueDate: taxDueDate(month) }
+    return { month, gross, cumulative, freeLeft: Math.max(0, UMKM_TAX_FREE - cumulative), taxable, tax: Math.round(taxable * UMKM_TAX_RATE), dueDate: taxDueDate(month) }
   })
   return { year, months, gross: cumulative }
 }
@@ -655,7 +655,7 @@ export function umkmTaxReport(transactions: Transaction[], asOf: string) {
     year, thisMonth, previousMonth, months, yearToDate, previousYearToDate,
     /** Omzet tahun lalu per bulan, sejajar dengan `months` (untuk grafik). */
     previousYearMonths: previousYear.months.slice(0, index + 1).map(x => x.gross),
-    freeLeft: Math.max(0, UMKM_TAX_FREE - yearToDate.gross),
+    freeLeft: thisMonth.freeLeft,
     freeUsedPct: (yearToDate.gross / UMKM_TAX_FREE) * 100,
     crossedIn: months.find(m => m.taxable > 0)?.month ?? null,
     previousYearGross: previousYear.gross,

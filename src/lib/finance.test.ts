@@ -638,6 +638,8 @@ describe('Ringkasan Pajak UMKM (PP 20/2026, PMK 164/2023)', () => {
     assert.equal(r.thisMonth.taxable, 50 * JT)
     assert.equal(r.thisMonth.tax, 250_000)
     assert.equal(r.thisMonth.cumulative, 550 * JT)
+    assert.equal(r.thisMonth.freeLeft, 0)
+    assert.equal(r.months[0].freeLeft, 50 * JT)
     assert.equal(r.thisMonth.dueDate, '2026-03-15')
   })
 
