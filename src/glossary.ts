@@ -14,6 +14,8 @@ export const glossary: Record<string, string> = {
   Pendanaan: 'Uang dari pinjaman atau setoran modal, serta pengembaliannya. Tidak dihitung sebagai pendapatan atau biaya usaha.',
   'Perubahan Modal': 'Modal awal periode ditambah setoran modal dan laba bersih, dikurangi prive, sama dengan modal akhir periode. Modal akhir menjadi Ekuitas di Neraca.',
   Ekuitas: 'Bagian usaha yang menjadi milik pemilik: aset dikurangi kewajiban. Disebut juga modal atau aset bersih.',
+  'Titik Impas': 'Penjualan yang pas menutup HPP dan semua beban operasional, sehingga tidak untung dan tidak rugi. Di atas titik ini usaha mulai untung.',
+  'Anggaran vs Realisasi': 'Membandingkan rencana (target penjualan dan batas pengeluaran per bulan) dengan yang benar-benar terjadi pada periode terpilih.',
   Prive: 'Uang usaha yang diambil untuk keperluan pribadi. Bukan biaya usaha, jadi tidak mengurangi laba, tetapi mengurangi modal pemilik.',
 }
 glossary['Laporan HPP'] = glossary.HPP

@@ -40,13 +40,15 @@ export type BarRow = { label: string; current: number; previous: number }
  * Grafik batang horizontal: periode ini vs periode lalu per baris. Nilai juga ditulis sebagai teks,
  * dan ringkasan lengkap tersedia untuk pembaca layar.
  */
-export function BarCompare({ title, rows }: { title: string; rows: BarRow[] }) {
+export function BarCompare({ title, rows, labels }: { title: string; rows: BarRow[]; labels?: [string, string] }) {
   const previousLabel = usePreviousLabel()
+  // `labels` mengganti nama dua seri, misalnya ['Realisasi', 'Anggaran']; bawaan: periode ini vs periode lalu.
+  const [currentName, previousName] = labels ?? ['Periode ini', previousLabel]
   const max = Math.max(1, ...rows.flatMap(r => [Math.abs(r.current), Math.abs(r.previous)]))
   const width = (v: number) => `${Math.max(v ? 2 : 0, (Math.abs(v) / max) * 100)}%`
-  const summary = rows.map(r => `${r.label}: ${rupiah(r.current)}, periode lalu ${rupiah(r.previous)}`).join('. ')
+  const summary = rows.map(r => `${r.label}: ${labels ? `${currentName} ` : ''}${rupiah(r.current)}, ${labels ? previousName.toLowerCase() : 'periode lalu'} ${rupiah(r.previous)}`).join('. ')
   return <figure className="panel bar-chart">
-    <figcaption className="flex flex-wrap items-center justify-between gap-2"><h2>{title}</h2><span className="legend"><span><i/>Periode ini</span><span><i className="teal-dot"/>{previousLabel}</span></span></figcaption>
+    <figcaption className="flex flex-wrap items-center justify-between gap-2"><h2>{title}</h2><span className="legend"><span><i/>{currentName}</span><span><i className="teal-dot"/>{previousName}</span></span></figcaption>
     <p className="sr-only">{summary}.</p>
     <div aria-hidden="true">{rows.map(r => <div className="bar-row" key={r.label}>
       <span className="bar-label">{r.label}</span>

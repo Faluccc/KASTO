@@ -2,7 +2,7 @@ import { rupiah, today, type Funding, type Transaction } from '../data'
 import { Icon } from '../components/Icon'
 import { Badge, Btn, DangerZone, Field, Tile } from '../components/ui'
 import { Commerce } from '../forms/Commerce'
-import { agingItems, agingLabels, cashGroupLabels, fundingKind, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfProduct, spendingOfCategory, type AgingBucket, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
+import { agingItems, agingLabels, cashGroupLabels, fundingKind, spendingCategories, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfProduct, spendingOfCategory, type AgingBucket, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
 import { TxList } from '../components/lists'
 import { AgingList } from '../screens/reports/Aging'
 import { monthLabel, periodPresets, units } from '../lib/format'
@@ -24,6 +24,23 @@ export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, 
     {dueSoon.length > 0 && <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Lihat tagihan ({dueSoon.length})</summary>{dueSoon.map(t => <button type="button" className="record" key={t.id} onClick={() => open('transaction', t.id)}><span className="record-text"><strong>{t.title}</strong><small>{t.dueDate ? `Jatuh tempo ${monthLabel(t.dueDate, true)}` : 'Belum ada tanggal; disisihkan untuk berjaga-jaga'}</small></span><strong>{rupiah(t.amount - paid(t))}</strong><Icon name="chevron" size={16}/></button>)}</details>}
     <Field label="Atur cadangan operasional (Rp)"><input name="reserve" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" required defaultValue={reserve}/></Field>
   </>, (_, n) => { setReserve(n('reserve')); done('Cadangan operasional diperbarui.') }, 'Simpan Cadangan')]
+  if (kind === 'budget') {
+    // Anggaran bulanan untuk laporan Anggaran vs Realisasi (budgetReport di finance.ts).
+    const { budget, setBudget } = app
+    const fromPrefs = prefs.categories.split(',').map(c => c.trim()).filter(c => c && c !== 'Penjualan')
+    const names = [...new Set([...Object.keys(budget.spending), ...spendingCategories(transactions), ...fromPrefs])].sort((a, b) => a.localeCompare(b, 'id'))
+    return ['Atur Anggaran', form(<>
+      <p className="subtitle">Isi per bulan. Kosongkan atau isi 0 bila tidak ingin dianggarkan. Untuk periode yang lebih pendek atau panjang, anggaran disesuaikan otomatis.</p>
+      <Field label="Target penjualan per bulan (Rp)"><input name="sales" type="number" inputMode="numeric" min="0" max={Number.MAX_SAFE_INTEGER} step="1" defaultValue={budget.sales || ''}/></Field>
+      <h3 className="mt-2 text-body font-semibold">Batas pengeluaran per bulan</h3>
+      {names.map((name, i) => <Field key={name} label={`${name} (Rp)`}><input name={`cat-${i}`} type="number" inputMode="numeric" min="0" max={Number.MAX_SAFE_INTEGER} step="1" defaultValue={budget.spending[name] || ''}/></Field>)}
+    </>, (_, n) => {
+      const spending: Record<string, number> = {}
+      names.forEach((name, i) => { const value = n(`cat-${i}`); if (value > 0) spending[name] = value })
+      setBudget({ sales: n('sales'), spending })
+      done('Anggaran disimpan.')
+    }, 'Simpan Anggaran')]
+  }
   if (kind === 'drill' && id === 'stockdiff') {
     // Selisih stok di Neraca (balanceSheet di finance.ts): nilai di daftar Stok vs stok menurut catatan.
     const { assets, equity } = finance.balance

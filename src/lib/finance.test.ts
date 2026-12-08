@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Transaction } from '../data.ts'
 import {
+  breakEvenOf, budgetFactor, budgetReport,
   inventoryReport, qtyAsOf, stockMovesIn, unitsOut,
   equityAsOf,
   ageOf, agingItems, agingReport, NO_PARTY, totalOutstandingAsOf,
@@ -521,5 +522,72 @@ describe('Persediaan: perputaran dan stok lambat', () => {
   })
   it('riwayat pergerakan periode ini, terbaru di atas', () => {
     assert.deepEqual(stockMovesIn([A, C], START, END).map(m => m.date), ['2026-06-25', '2026-06-20', '2026-06-15', '2026-06-10', '2026-06-05'])
+  })
+})
+
+describe('Titik Impas', () => {
+  const b = f.breakEven.current
+  it('penjualan titik impas = (beban operasional − pendapatan lain) ÷ rasio margin', () => {
+    assert.equal(b.fixedCosts, 400_000 - 300_000)
+    assert.equal(b.ratioPct, 40)
+    assert.equal(b.breakEven, 250_000)
+    assert.equal(b.dailyBreakEven, 250_000 / 30)
+  })
+  it('pada penjualan titik impas, laba bersih tepat nol', () => {
+    assert.equal(b.breakEven! * (b.ratioPct! / 100) + b.otherIncome - b.operatingExpenses, 0)
+  })
+  it('batas aman = penjualan − titik impas, dan tanggal titik impas tercapai', () => {
+    assert.equal(b.safety, 750_000)
+    assert.equal(b.safetyPct, 75)
+    assert.equal(b.progressPct, 400)
+    assert.equal(b.reachedOn, '2026-06-10')
+  })
+  it('tanpa biaya tetap, titik impas nol dan langsung tercapai', () => {
+    const p = f.breakEven.previous
+    assert.equal(p.breakEven, 0)
+    assert.equal(p.progressPct, 100)
+    assert.equal(p.reachedOn, '2026-05-20')
+  })
+  it('tanpa penjualan atau margin negatif, titik impas tidak bisa dihitung', () => {
+    assert.equal(breakEvenOf([byId('E1')], 30).breakEven, null)
+    const loss = breakEvenOf([{ id: 'X', type: 'Penjualan', title: 'Rugi', amount: 100, cost: 200, date: '2026-06-03' }, byId('E1')], 30)
+    assert.equal(loss.breakEven, null)
+    assert.equal(loss.reachedOn, null)
+  })
+})
+
+describe('Anggaran vs Realisasi', () => {
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≈ ${b}`)
+  it('anggaran bulanan disesuaikan dengan panjang periode, per hari di bulannya', () => {
+    near(budgetFactor('2026-06-01', '2026-06-30'), 1)
+    near(budgetFactor('2026-06-16', '2026-07-15'), 15 / 30 + 15 / 31)
+    near(budgetFactor('2026-05-02', '2026-05-31'), 30 / 31)
+  })
+  const budget = { sales: 1_200_000, spending: { Operasional: 500_000, 'Pembelian stok': 600_000 } }
+  const r = budgetReport(budget, f.current, f.previous, { start: START, end: END })
+  it('penjualan: target vs pendapatan penjualan Laba Rugi', () => {
+    near(r.sales.budget, 1_200_000)
+    assert.equal(r.sales.actual, f.pnl.salesRevenue)
+    near(r.sales.usedPct!, 1_000_000 / 1_200_000 * 100)
+  })
+  it('pengeluaran per kategori; kategori tanpa anggaran tetap tampil, tidak dihitung lewat anggaran', () => {
+    assert.deepEqual(r.rows.map(x => [x.category, Math.round(x.budget), x.actual, x.over, x.unbudgeted]), [
+      ['Pembelian stok', 600_000, 800_000, true, false],
+      ['Operasional', 500_000, 0, false, false],
+      ['Belanja aset', 0, 1_500_000, false, true],
+      [UNCATEGORIZED, 0, 400_000, false, true],
+    ])
+    assert.deepEqual(r.over.map(x => x.category), ['Pembelian stok'])
+  })
+  it('total realisasi pengeluaran sama dengan Pengeluaran per Kategori', () => {
+    assert.equal(r.spending.actual, f.spending.total)
+    assert.equal(r.rows.reduce((a, x) => a + x.actual, 0), f.spending.total)
+    near(r.spending.budget, 1_100_000)
+  })
+  it('tanpa anggaran: hasBudget false dan persen tidak dihitung', () => {
+    const empty = budgetReport({ sales: 0, spending: {} }, f.current, f.previous, { start: START, end: END })
+    assert.equal(empty.hasBudget, false)
+    assert.equal(empty.sales.usedPct, null)
+    assert.equal(f.budgetVsActual.hasBudget, false)
   })
 })

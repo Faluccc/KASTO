@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent } from 'react'
-import { initialItems, initialTransactions, today, type Order, type Recipe } from '../data'
+import { initialItems, initialTransactions, today, type Budget, type Order, type Recipe } from '../data'
 import { computeFinance } from '../lib/finance'
 import { monthLabel, subDate } from '../lib/format'
 import { navFor } from '../navigation'
@@ -11,6 +11,8 @@ const sampleRecipes: Recipe[] = [{ id: 'R01', name: 'Resep Keripik Pisang Origin
 const samplePartners = [{ name: 'UD Sumber Pangan', type: 'Supplier' }, { name: 'Toko Oleh-Oleh Batam', type: 'Reseller' }]
 const sampleOpening = 11015000
 const sampleReserve = 2500000
+const sampleBudget: Budget = { sales: 20000000, spending: { Operasional: 4000000, 'Bahan baku': 6000000 } }
+const noBudget: Budget = { sales: 0, spending: {} }
 
 /** Semua state aplikasi, aksi navigasi, dan angka keuangan turunan. Dipakai sekali di App. */
 export function useKastoState() {
@@ -21,6 +23,7 @@ export function useKastoState() {
   const [owner, setOwner] = useState('Rizky Pratama')
   const [opening, setOpening] = useState(sampleOpening)
   const [reserve, setReserve] = useState(sampleReserve)
+  const [budget, setBudget] = useState<Budget>(sampleBudget)
   const [modal, setModal] = useState<Modal | null>(null)
   const [notice, setNotice] = useState('')
   /** Aksi Urungkan untuk toast terakhir (mis. setelah membatalkan penjualan). */
@@ -62,9 +65,9 @@ export function useKastoState() {
   /** Seperti done, tetapi toast menampilkan tombol Urungkan yang menjalankan evert. */
   const doneUndoable = (text: string, revert: () => void) => { setModal(null); setError(''); setUndo(() => revert); setNotice(text) }
   /** Isi aplikasi dengan data contoh (onboarding: Coba dengan data contoh). */
-  const loadSample = () => { setItems(initialItems); setTransactions(initialTransactions); setRecipes(sampleRecipes); setOrders([]); setPartners(samplePartners); setOpening(sampleOpening); setReserve(sampleReserve) }
+  const loadSample = () => { setItems(initialItems); setTransactions(initialTransactions); setRecipes(sampleRecipes); setOrders([]); setPartners(samplePartners); setOpening(sampleOpening); setReserve(sampleReserve); setBudget(sampleBudget) }
   /** Kosongkan semua catatan (onboarding: Mulai dari awal). Saldo kas awal diisi dari konfigurasi. */
-  const startEmpty = (openingCash: number) => { setItems([]); setTransactions([]); setRecipes([]); setOrders([]); setPartners([]); setOpening(openingCash); setReserve(0) }
+  const startEmpty = (openingCash: number) => { setItems([]); setTransactions([]); setRecipes([]); setOrders([]); setPartners([]); setOpening(openingCash); setReserve(0); setBudget(noBudget) }
   const runUndo = () => { undo?.(); setUndo(null); setNotice('Dikembalikan seperti semula.') }
 
   // Tombol kembali Android/browser: tutup lembar dulu, lalu kembali ke Beranda, baru keluar.
@@ -96,13 +99,13 @@ export function useKastoState() {
   // Halaman produksi tidak ada untuk bisnis Perdagangan: kembali ke Beranda bila jenis bisnis diubah.
   useEffect(() => { if (nav.hidden.includes(page)) setPage('Beranda') }, [business.type, page])
 
-  const finance = computeFinance({ transactions, items, opening, reserve, start, end })
+  const finance = computeFinance({ transactions, items, opening, reserve, start, end, budget })
   const greeting = new Date().getHours() < 11 ? 'Selamat pagi' : new Date().getHours() < 15 ? 'Selamat siang' : new Date().getHours() < 19 ? 'Selamat sore' : 'Selamat malam'
   const matching = (text: string) => text.toLocaleLowerCase('id').includes(query.trim().toLocaleLowerCase('id'))
   const periodText = `${monthLabel(start)} – ${monthLabel(end, true)}`
 
   return {
-    page, items, setItems, transactions, setTransactions, business, setBusiness, owner, setOwner, opening, setOpening, reserve, setReserve,
+    page, items, setItems, transactions, setTransactions, business, setBusiness, owner, setOwner, opening, setOpening, reserve, setReserve, budget, setBudget,
     modal, setModal, notice, setNotice, undo, runUndo, doneUndoable, error, setError, query, setQuery, filter, setFilter, reportMode, setReportMode, customerFilter, setCustomerFilter,
     channelFilter, setChannelFilter, productFilter, setProductFilter, start, setStart, end, setEnd, recipes, setRecipes,
     orders, setOrders, partners, setPartners, online, setOnline, prefs, setPrefs,

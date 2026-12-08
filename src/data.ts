@@ -3,6 +3,8 @@ export type Item = { id: string; name: string; type: string; category: string; u
 type Line = { item: string; qty: number; price: number }
 /** Jenis pendanaan (hanya untuk flow 'financing'): pinjaman, setoran modal pemilik, atau prive. */
 export type Funding = 'loan' | 'equity' | 'drawing'
+/** Anggaran bulanan: target penjualan dan batas pengeluaran per kategori (Rp per bulan). */
+export type Budget = { sales: number; spending: Record<string, number> }
 export type Transaction = { id: string; type: string; title: string; amount: number; date: string; paid?: number; party?: string; channel?: string; method?: string; category?: string; item?: string; qty?: number; cost?: number; lines?: Line[]; dueDate?: string; flow?: 'operation' | 'capex' | 'financing'; funding?: Funding; payments?: { date: string; amount: number }[] }
 type Material = { item: string; qty: number }
 export type Recipe = { id: string; name: string; product: string; ingredients: Material[] }

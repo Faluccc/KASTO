@@ -1,4 +1,4 @@
-import { today, type Funding, type Item, type Transaction } from '../data.ts'
+import { today, type Budget, type Funding, type Item, type Transaction } from '../data.ts'
 import { subDate, sum } from './format.ts'
 
 // Fungsi murni untuk semua angka keuangan KASTO. Tidak ada React di sini.
@@ -271,6 +271,9 @@ export const spendingCategoryOf = (t: Transaction) =>
 /** Transaksi penyusun satu kategori belanja (drill-down). */
 export const spendingOfCategory = (list: Transaction[], category: string) => list.filter(t => isSpending(t) && spendingCategoryOf(t) === category)
 
+/** Semua kategori belanja yang pernah dipakai, untuk mengisi anggaran. */
+export const spendingCategories = (list: Transaction[]) => [...new Set(list.filter(isSpending).map(spendingCategoryOf))].sort((a, b) => a.localeCompare(b, 'id'))
+
 /**
  * Pengeluaran per kategori (basis transaksi), dibanding periode lalu, urut dari terbesar, dengan porsi %.
  * Total di sini lebih besar dari beban operasional Laba Rugi karena Pembelian stok dan belanja aset ikut dihitung.
@@ -453,6 +456,81 @@ export type InventoryReport = ReturnType<typeof inventoryReport>
 export const stockMovesIn = (items: Item[], from: string, to: string) =>
   items.flatMap(i => i.moves.map(m => ({ ...m, item: i }))).filter(m => m.date >= from && m.date <= to).sort((a, b) => b.date.localeCompare(a.date))
 
+// ---------- Titik Impas (BEP) ----------
+
+/**
+ * Titik impas untuk satu daftar transaksi periode.
+ * - Rasio margin = laba kotor ÷ penjualan (bagian tiap Rp1 penjualan yang tersisa setelah HPP).
+ * - Biaya tetap bersih = beban operasional − pendapatan lain (semua beban operasional dianggap tetap).
+ * - Penjualan titik impas = biaya tetap bersih ÷ rasio margin. Pada penjualan ini laba bersih = 0.
+ * - reachedOn: tanggal pertama laba kotor kumulatif periode menutup biaya tetap bersih.
+ * Null bila belum ada penjualan atau margin tidak positif (titik impas tidak bisa dicapai).
+ */
+export function breakEvenOf(list: Transaction[], days: number) {
+  const pnl = profitAndLoss(list)
+  const fixedCosts = Math.max(0, pnl.operatingExpenses - pnl.otherIncome)
+  const ratio = pnl.salesRevenue > 0 ? pnl.grossProfit / pnl.salesRevenue : null
+  const breakEven = ratio !== null && ratio > 0 ? fixedCosts / ratio : null
+  const safety = breakEven === null ? null : pnl.salesRevenue - breakEven
+  let reachedOn: string | null = null, cumulative = 0
+  if (breakEven !== null) for (const t of list.filter(x => x.type === 'Penjualan').sort((a, b) => a.date.localeCompare(b.date))) {
+    cumulative += t.amount - (t.cost || 0)
+    if (cumulative >= fixedCosts) { reachedOn = t.date; break }
+  }
+  return {
+    sales: pnl.salesRevenue, grossProfit: pnl.grossProfit, operatingExpenses: pnl.operatingExpenses, otherIncome: pnl.otherIncome,
+    fixedCosts, ratioPct: ratio === null ? null : ratio * 100, breakEven, dailyBreakEven: breakEven === null ? null : breakEven / days,
+    safety, safetyPct: safety === null ? null : marginPct(safety, pnl.salesRevenue),
+    progressPct: breakEven ? (pnl.salesRevenue / breakEven) * 100 : breakEven === 0 ? 100 : null, reachedOn,
+  }
+}
+
+/** Titik impas periode ini dan periode lalu. */
+export function breakEvenReport(current: Transaction[], previous: Transaction[], range: { start: string; end: string }, prevRange: { start: string; end: string }) {
+  return { current: breakEvenOf(current, daysBetween(range.start, range.end) + 1), previous: breakEvenOf(previous, daysBetween(prevRange.start, prevRange.end) + 1) }
+}
+
+// ---------- Anggaran vs Realisasi ----------
+
+const daysInMonth = (date: string) => new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0).getDate()
+
+/**
+ * Pengali anggaran bulanan untuk rentang `start`–`end`: tiap hari mendapat 1/(jumlah hari di bulannya).
+ * Satu bulan kalender penuh = 1, setengah Juni = 0,5.
+ */
+export function budgetFactor(start: string, end: string) {
+  let factor = 0
+  for (let d = start; d <= end; d = subDate(-1, d)) factor += 1 / daysInMonth(d)
+  return factor
+}
+
+/**
+ * Anggaran vs Realisasi. Anggaran diisi per bulan, lalu disesuaikan dengan panjang periode (budgetFactor).
+ * - Penjualan: target vs pendapatan penjualan Laba Rugi (lebih tinggi lebih baik).
+ * - Pengeluaran: anggaran per kategori vs Pengeluaran per Kategori (lebih rendah lebih baik).
+ *   Kategori yang punya realisasi tetapi tanpa anggaran tetap ditampilkan.
+ */
+export function budgetReport(budget: Budget, current: Transaction[], previous: Transaction[], range: { start: string; end: string }) {
+  const factor = budgetFactor(range.start, range.end)
+  const spend = spendingReport(current, previous)
+  const usedPct = (actual: number, planned: number) => planned > 0 ? (actual / planned) * 100 : null
+  const salesBudget = budget.sales * factor, salesActual = profitAndLoss(current).salesRevenue
+  const names = [...new Set([...Object.keys(budget.spending).filter(k => budget.spending[k] > 0), ...spend.rows.map(r => r.category)])]
+  const rows = names.map(category => {
+    const row = spend.rows.find(r => r.category === category)
+    const planned = (budget.spending[category] || 0) * factor, actual = row?.amount || 0
+    return { category, budget: planned, actual, previous: row?.previous || 0, diff: planned - actual, usedPct: usedPct(actual, planned), over: planned > 0 && actual > planned, unbudgeted: planned === 0 }
+  }).sort((a, b) => b.budget - a.budget || b.actual - a.actual)
+  const spendingBudget = sum(rows.map(r => r.budget))
+  return {
+    factor, hasBudget: budget.sales > 0 || spendingBudget > 0,
+    sales: { budget: salesBudget, actual: salesActual, previous: profitAndLoss(previous).salesRevenue, usedPct: usedPct(salesActual, salesBudget) },
+    spending: { budget: spendingBudget, actual: spend.total, previous: spend.previousTotal, usedPct: usedPct(spend.total, spendingBudget) },
+    rows, over: rows.filter(r => r.over),
+  }
+}
+export type BudgetReport = ReturnType<typeof budgetReport>
+
 // ---------- Modal pemilik dan Neraca ----------
 
 /**
@@ -518,9 +596,11 @@ export type FinanceInput = {
   end: string
   /** Tanggal "hari ini" (YYYY-MM-DD). Bisa diisi untuk tes. */
   now?: string
+  /** Anggaran bulanan. Kosong = belum diatur. */
+  budget?: Budget
 }
 
-export function computeFinance({ transactions, items, opening, reserve, start, end, now = today() }: FinanceInput) {
+export function computeFinance({ transactions, items, opening, reserve, start, end, now = today(), budget = { sales: 0, spending: {} } }: FinanceInput) {
   const inPeriod = (t: Transaction) => t.date >= start && t.date <= end
   const current = transactions.filter(inPeriod)
   const movements = transactions.flatMap(cashMovements)
@@ -540,6 +620,8 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const pnlReport = profitAndLossReport(current, previous)
   const productProfit = productProfitReport(current, previous, items)
   const spending = spendingReport(current, previous)
+  const breakEven = breakEvenReport(current, previous, { start, end }, prevRange)
+  const budgetVsActual = budgetReport(budget, current, previous, { start, end })
 
   // Saldo dan arus kas
   const cash = opening + sum(movements.filter(t => t.date <= now).map(cashEffect))
@@ -596,7 +678,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   return {
     inPeriod, current, movements, periodMovements,
     income, expenses,
-    sales, pnl, previousPnl, pnlChange, pnlReport, productProfit, spending, previous, prevRange, health,
+    sales, pnl, previousPnl, pnlChange, pnlReport, productProfit, spending, previous, prevRange, health, breakEven, budgetVsActual,
     // nama lama, dipertahankan untuk layar yang sudah ada
     cogs: pnl.cogs, operations: pnl.operatingExpenses, net: pnl.netProfit, previousNet: previousPnl.netProfit,
     cash, priorCash, operatingCash, capex, fcf, cashFlow,
