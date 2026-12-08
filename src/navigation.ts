@@ -6,8 +6,8 @@ type NavEntry = [string, string]
 type RecordEntry = [string, string, string]
 
 /** Semua laporan, dipakai untuk routing. Tampilan memakai `navFor(type).reports`. */
-export const reportNames = ['Laba Rugi', 'Arus Kas', 'Laba per Produk', 'Piutang', 'Utang', 'Pengeluaran per Kategori', 'Laporan Penjualan', 'Persediaan', 'Laporan HPP', 'Neraca', 'Perubahan Modal', 'Titik Impas', 'Anggaran vs Realisasi']
-export const reportIcons: Record<string, string> = { 'Laba Rugi': 'chart', 'Laba per Produk': 'tag', 'Pengeluaran per Kategori': 'receipt', 'Arus Kas': 'arrows', Neraca: 'wallet', 'Laporan Penjualan': 'cart', Persediaan: 'box', 'Laporan HPP': 'calc', Piutang: 'incoming', Utang: 'outgoing', 'Perubahan Modal': 'users', 'Titik Impas': 'trend', 'Anggaran vs Realisasi': 'calc' }
+export const reportNames = ['Laba Rugi', 'Arus Kas', 'Laba per Produk', 'Piutang', 'Utang', 'Pengeluaran per Kategori', 'Laporan Penjualan', 'Persediaan', 'Laporan HPP', 'Neraca', 'Perubahan Modal', 'Titik Impas', 'Anggaran vs Realisasi', 'Ringkasan Pajak']
+export const reportIcons: Record<string, string> = { 'Laba Rugi': 'chart', 'Laba per Produk': 'tag', 'Pengeluaran per Kategori': 'receipt', 'Arus Kas': 'arrows', Neraca: 'wallet', 'Laporan Penjualan': 'cart', Persediaan: 'box', 'Laporan HPP': 'calc', Piutang: 'incoming', Utang: 'outgoing', 'Perubahan Modal': 'users', 'Titik Impas': 'trend', 'Anggaran vs Realisasi': 'calc', 'Ringkasan Pajak': 'receipt' }
 /** Keterangan singkat tiap laporan dan apakah termasuk mode Sederhana. Mode Lengkap menampilkan semuanya. */
 export const reportInfo: Record<string, { text: string; simple: boolean }> = {
   'Laba Rugi': { text: 'Untung atau rugi, dan dari mana asalnya.', simple: true },
@@ -23,6 +23,7 @@ export const reportInfo: Record<string, { text: string; simple: boolean }> = {
   'Perubahan Modal': { text: 'Bagaimana modal pemilik bertambah atau berkurang.', simple: false },
   'Titik Impas': { text: 'Penjualan minimum agar usaha tidak rugi.', simple: false },
   'Anggaran vs Realisasi': { text: 'Target dan batas belanja dibanding kenyataan.', simple: false },
+  'Ringkasan Pajak': { text: 'Segera hadir. Menunggu aturan terbaru dari DJP.', simple: false },
 }
 
 export const txIcon: Record<string, string> = { Penjualan: 'cart', Pembelian: 'bag', Pemasukan: 'incoming', Pengeluaran: 'receipt', Transfer: 'arrows' }

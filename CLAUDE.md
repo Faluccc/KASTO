@@ -57,6 +57,7 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
   - `drawing` (prive): Pengeluaran yang mengurangi ekuitas, bukan beban.
   - Data lama tanpa `funding`: Pemasukan dianggap setoran modal, Pengeluaran dianggap prive.
 - Neraca: aset (kas + persediaan + piutang + aset tetap) − kewajiban (utang usaha + sisa pinjaman) = aset bersih (ekuitas).
+- Ringkasan Pajak UMKM: baru tempatnya saja (`screens/reports/RingkasanPajak.tsx`). JANGAN menambah tarif, batas omzet, atau rumus pajak sebelum pemilik proyek memberi acuan aturan terkini dari DJP. Catat acuan itu di sini saat sudah ada.
 
 ## Aturan
 - Bahasa UI: Bahasa Indonesia, nada ramah dan sederhana. Pengguna adalah pemilik UMKM, bukan akuntan.
