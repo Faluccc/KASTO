@@ -7,6 +7,7 @@ export const glossary: Record<string, string> = {
   Neraca: 'Gambaran harta usaha (kas, stok, piutang, aset) dikurangi utang. Sisanya adalah bagian milik kamu sebagai pemilik.',
   Piutang: 'Uang dari pelanggan yang belum dibayarkan ke kamu, misalnya penjualan dengan pembayaran nanti.',
   Utang: 'Tagihan yang belum kamu bayar, misalnya pembelian dari supplier dengan pembayaran nanti.',
+  'Laba per Produk': 'Penjualan tiap produk dikurangi HPP-nya. Membantu melihat produk mana yang paling menguntungkan dan mana yang perlu dinaikkan harganya.',
   Persediaan: 'Barang yang masih ada: bahan baku, produk jadi, dan barang dagang, beserta nilainya.',
   'Kas Siap Pakai': 'Uang yang aman dipakai: saldo kas dikurangi tagihan yang jatuh tempo dalam 30 hari dan dana cadangan.',
   Pendanaan: 'Uang dari pinjaman atau setoran modal, serta pengembaliannya. Tidak dihitung sebagai pendapatan atau biaya usaha.',

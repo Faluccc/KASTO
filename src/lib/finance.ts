@@ -198,6 +198,65 @@ export function cashFlowReport(current: Transaction[], previous: Transaction[], 
   }
 }
 
+// ---------- Laba per Produk ----------
+
+/** Untuk penjualan lama yang tidak menyebut produk. */
+export const NO_PRODUCT = 'Tanpa produk'
+
+/**
+ * Pecah satu penjualan menjadi bagian per produk.
+ * - Pendapatan: nilai transaksi (sudah termasuk diskon) dibagi menurut harga × jumlah tiap baris.
+ * - HPP: `cost` transaksi dibagi menurut biaya pokok item saat ini × jumlah (persis sama bila hanya satu produk).
+ * Jumlah semua bagian selalu sama dengan nilai dan HPP transaksi.
+ */
+export function saleShares(t: Transaction, items: Item[]) {
+  const lines = t.lines?.length ? t.lines : t.item ? [{ item: t.item, qty: t.qty || 0, price: t.qty ? t.amount / t.qty : t.amount }] : []
+  if (!lines.length) return [{ item: NO_PRODUCT, qty: 0, revenue: t.amount, cogs: t.cost || 0 }]
+  const share = (weights: number[], total: number) => {
+    const all = sum(weights)
+    return weights.map(w => (all ? (total * w) / all : total / weights.length))
+  }
+  const revenue = share(lines.map(l => l.price * l.qty), t.amount)
+  const cogs = share(lines.map(l => l.qty * (items.find(i => i.id === l.item)?.cost || 0)), t.cost || 0)
+  return lines.map((l, i) => ({ item: l.item, qty: l.qty, revenue: revenue[i], cogs: cogs[i] }))
+}
+
+const productTotals = (sales: Transaction[], items: Item[]) => {
+  const totals = new Map<string, { qty: number; revenue: number; cogs: number }>()
+  sales.filter(t => t.type === 'Penjualan').flatMap(t => saleShares(t, items)).forEach(s => {
+    const row = totals.get(s.item) || { qty: 0, revenue: 0, cogs: 0 }
+    totals.set(s.item, { qty: row.qty + s.qty, revenue: row.revenue + s.revenue, cogs: row.cogs + s.cogs })
+  })
+  return totals
+}
+
+/**
+ * Laba per produk: pendapatan, HPP, laba (kotor), margin %, dan jumlah terjual, urut dari laba terbesar.
+ * Produk yang hanya terjual pada periode lalu tetap muncul agar penurunannya terlihat.
+ * Jumlah pendapatan dan HPP semua produk = pendapatan penjualan dan HPP di Laba Rugi.
+ */
+export function productProfitReport(current: Transaction[], previous: Transaction[], items: Item[]) {
+  const cur = productTotals(current, items), prev = productTotals(previous, items)
+  const ids = new Set([...cur.keys(), ...prev.keys()])
+  const rows = [...ids].map(id => {
+    const c = cur.get(id) || { qty: 0, revenue: 0, cogs: 0 }
+    const p = prev.get(id) || { qty: 0, revenue: 0, cogs: 0 }
+    const profit = c.revenue - c.cogs
+    return {
+      item: id, name: items.find(i => i.id === id)?.name || (id === NO_PRODUCT ? NO_PRODUCT : id),
+      qty: c.qty, revenue: Math.round(c.revenue), cogs: Math.round(c.cogs), profit: Math.round(profit),
+      marginPct: marginPct(profit, c.revenue), previousProfit: Math.round(p.revenue - p.cogs), previousQty: p.qty,
+    }
+  }).sort((a, b) => b.profit - a.profit || b.revenue - a.revenue)
+  const totalProfit = sum(rows.map(r => r.profit))
+  const top = rows[0] && rows[0].profit > 0 ? rows[0] : null
+  return { rows, totalProfit, top, topSharePct: top && totalProfit > 0 ? (top.profit / totalProfit) * 100 : null, losing: rows.filter(r => r.profit < 0) }
+}
+
+/** Penjualan yang memuat satu produk (drill-down Laba per Produk). */
+export const salesOfProduct = (sales: Transaction[], item: string) =>
+  sales.filter(t => t.type === 'Penjualan' && (item === NO_PRODUCT ? !t.lines?.length && !t.item : t.item === item || t.lines?.some(l => l.item === item)))
+
 // ---------- Piutang dan Utang (posisi per tanggal) ----------
 
 /** Total yang sudah dibayar sampai tanggal `asOf` (termasuk). */
@@ -276,6 +335,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const previousPnl = profitAndLoss(previous)
   const pnlChange = compareValues(pnl, previousPnl)
   const pnlReport = profitAndLossReport(current, previous)
+  const productProfit = productProfitReport(current, previous, items)
 
   // Saldo dan arus kas
   const cash = opening + sum(movements.filter(t => t.date <= now).map(cashEffect))
@@ -319,7 +379,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   return {
     inPeriod, current, movements, periodMovements,
     income, expenses,
-    sales, pnl, previousPnl, pnlChange, pnlReport, previous, prevRange, health,
+    sales, pnl, previousPnl, pnlChange, pnlReport, productProfit, previous, prevRange, health,
     // nama lama, dipertahankan untuk layar yang sudah ada
     cogs: pnl.cogs, operations: pnl.operatingExpenses, net: pnl.netProfit, previousNet: previousPnl.netProfit,
     cash, priorCash, operatingCash, capex, fcf, cashFlow,

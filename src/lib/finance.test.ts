@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Transaction } from '../data.ts'
 import {
+  NO_PRODUCT, productProfitReport, saleShares, salesOfProduct,
   accountOf, cashFlowReport, cashLineMovements, UNRECORDED_ACCOUNT,
   cashMovements, compareValues, computeFinance, expensesByCategory, fixedAssetsAsOf, fundingAsOf, healthSentence, marginPct, openItemsAsOf, outstandingAsOf,
   paidAsOf, periodChange, pnlLineTransactions, previousPeriod, profitAndLoss, profitAndLossReport, UNCATEGORIZED,
@@ -292,5 +293,46 @@ describe('Laporan Arus Kas (Fase 4 butir 2)', () => {
       const net = list.reduce((a, t) => a + (['Penjualan', 'Pemasukan'].includes(t.type) ? 1 : -1) * (t.paid ?? t.amount), 0)
       assert.equal(net, g.net)
     }
+  })
+})
+describe('Laba per Produk (Fase 4 butir 3)', () => {
+  const items = [
+    { id: 'A', name: 'Keripik A', type: 'Produk Jadi', category: 'x', unit: 'pcs', qty: 0, min: 0, cost: 1_000, moves: [] },
+    { id: 'B', name: 'Keripik B', type: 'Produk Jadi', category: 'x', unit: 'pcs', qty: 0, min: 0, cost: 3_000, moves: [] },
+  ]
+  // Dua produk, total kotor 20 rb, diskon 2 rb → nilai 18 rb. HPP 2×1.000 + 1×3.000 = 5.000.
+  const mixed: Transaction = { id: 'M', type: 'Penjualan', title: 'campur', amount: 18_000, cost: 5_000, date: '2026-06-10', lines: [{ item: 'A', qty: 2, price: 5_000 }, { item: 'B', qty: 1, price: 10_000 }] }
+
+  it('satu penjualan dua produk: diskon dibagi menurut harga, HPP menurut biaya pokok', () => {
+    assert.deepEqual(saleShares(mixed, items), [
+      { item: 'A', qty: 2, revenue: 9_000, cogs: 2_000 },
+      { item: 'B', qty: 1, revenue: 9_000, cogs: 3_000 },
+    ])
+  })
+  it('urut dari laba terbesar, dengan margin dan jumlah terjual', () => {
+    const r = productProfitReport([mixed], [], items)
+    assert.deepEqual(r.rows.map(x => [x.item, x.profit, x.qty]), [['A', 7_000, 2], ['B', 6_000, 1]])
+    assert.equal(Math.round(r.rows[0].marginPct! * 100) / 100, 77.78)
+    assert.equal(r.top?.item, 'A')
+  })
+  it('jumlah pendapatan dan HPP semua produk = Laba Rugi', () => {
+    const r = f.productProfit
+    assert.equal(r.rows.reduce((a, x) => a + x.revenue, 0), f.pnl.salesRevenue)
+    assert.equal(r.rows.reduce((a, x) => a + x.cogs, 0), f.pnl.cogs)
+    assert.equal(r.totalProfit, f.pnl.grossProfit)
+  })
+  it('penjualan lama tanpa produk dikelompokkan, dibanding periode lalu', () => {
+    const row = f.productProfit.rows.find(x => x.item === NO_PRODUCT)!
+    assert.equal(row.profit, 400_000)
+    assert.equal(row.previousProfit, 200_000)
+  })
+  it('produk yang hanya terjual periode lalu tetap muncul dengan laba 0; produk rugi ditandai', () => {
+    const loss: Transaction = { id: 'L', type: 'Penjualan', title: 'rugi', amount: 2_000, cost: 3_000, date: '2026-06-11', item: 'B', qty: 1 }
+    const r = productProfitReport([loss], [mixed], items)
+    assert.deepEqual(r.rows.map(x => [x.item, x.profit, x.previousProfit]), [['A', 0, 7_000], ['B', -1_000, 6_000]])
+    assert.deepEqual(r.losing.map(x => x.item), ['B'])
+  })
+  it('drill-down: penjualan yang memuat produk', () => {
+    assert.deepEqual(salesOfProduct([mixed, { ...mixed, id: 'N', lines: [{ item: 'B', qty: 1, price: 1 }] }], 'A').map(t => t.id), ['M'])
   })
 })

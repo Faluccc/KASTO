@@ -6,12 +6,13 @@ type NavEntry = [string, string]
 type RecordEntry = [string, string, string]
 
 /** Semua laporan, dipakai untuk routing. Tampilan memakai `navFor(type).reports`. */
-export const reportNames = ['Laba Rugi', 'Arus Kas', 'Piutang', 'Utang', 'Laporan Penjualan', 'Persediaan', 'Laporan HPP', 'Neraca']
-export const reportIcons: Record<string, string> = { 'Laba Rugi': 'chart', 'Arus Kas': 'arrows', Neraca: 'wallet', 'Laporan Penjualan': 'cart', Persediaan: 'box', 'Laporan HPP': 'calc', Piutang: 'incoming', Utang: 'outgoing' }
+export const reportNames = ['Laba Rugi', 'Arus Kas', 'Laba per Produk', 'Piutang', 'Utang', 'Laporan Penjualan', 'Persediaan', 'Laporan HPP', 'Neraca']
+export const reportIcons: Record<string, string> = { 'Laba Rugi': 'chart', 'Laba per Produk': 'tag', 'Arus Kas': 'arrows', Neraca: 'wallet', 'Laporan Penjualan': 'cart', Persediaan: 'box', 'Laporan HPP': 'calc', Piutang: 'incoming', Utang: 'outgoing' }
 /** Keterangan singkat tiap laporan dan apakah termasuk mode Sederhana. Mode Lengkap menampilkan semuanya. */
 export const reportInfo: Record<string, { text: string; simple: boolean }> = {
   'Laba Rugi': { text: 'Untung atau rugi, dan dari mana asalnya.', simple: true },
   'Arus Kas': { text: 'Uang yang benar-benar masuk dan keluar.', simple: true },
+  'Laba per Produk': { text: 'Produk mana yang paling menguntungkan.', simple: true },
   Piutang: { text: 'Uang pelanggan yang belum diterima.', simple: true },
   Utang: { text: 'Tagihan yang belum kamu bayar.', simple: true },
   'Laporan Penjualan': { text: 'Penjualan per pelanggan, saluran, dan produk.', simple: false },

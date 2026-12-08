@@ -5,6 +5,7 @@ import { monthLabel } from '../../lib/format'
 import { useApp } from '../../state/AppContext'
 import { Hpp } from '../Hpp'
 import { ArusKas } from './ArusKas'
+import { LabaPerProduk } from './LabaPerProduk'
 import { LabaRugi } from './LabaRugi'
 import { LaporanPenjualan } from './LaporanPenjualan'
 import { Neraca } from './Neraca'
@@ -27,8 +28,9 @@ function ReportBody({ page, embedded }: { page: string; embedded: boolean }) {
   return <>{!embedded && <PageHead title={page} term={page} text={page === 'Neraca' ? 'Posisi bisnis saat ini, bukan saldo historis untuk periode terpilih.' : 'Tinjau ringkasan dan rincian catatan bisnis.'} action={<PeriodButton/>}/>}
     {page === 'Laba Rugi' && <LabaRugi/>}
     {page === 'Arus Kas' && <ArusKas/>}
+    {page === 'Laba per Produk' && <LabaPerProduk/>}
     {page === 'Neraca' && <Neraca embedded={embedded}/>}
-    {page === 'Laba Rugi' || page === 'Arus Kas' ? null : page === 'Persediaan' ? <Persediaan/> : <>
+    {['Laba Rugi', 'Arus Kas', 'Laba per Produk'].includes(page) ? null : page === 'Persediaan' ? <Persediaan/> : <>
       {page === 'Laporan Penjualan' && <LaporanPenjualan/>}
       {['Piutang','Utang'].includes(page) && <Stats entries={[[`Sisa tagihan per ${monthLabel(end, true)}`, rupiah(totalOutstandingAsOf(lists, end))]]}/>}
       {embedded ? page !== 'Neraca' && <details className="panel"><summary className="cursor-pointer rounded-lg px-3 py-3 font-semibold">Rincian transaksi ({lists.length})</summary><TxList list={lists} full/></details> : <section className="panel"><h2 className="px-5 pt-5">Rincian Transaksi</h2><TxList list={lists} full/></section>}</>}
