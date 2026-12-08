@@ -168,6 +168,9 @@
   .amber { @apply bg-warning-soft text-warning; }
   .badge { @apply inline-flex w-fit items-center justify-center rounded-full px-2 py-0.5 text-caption font-semibold; }
 
+  .record-grid { @apply grid grid-cols-2 gap-2; }
+  .record-choice { @apply flex min-h-16 min-w-0 items-center gap-2.5 rounded-xl border border-line bg-surface px-3 text-left hover:border-primary-border hover:bg-primary-subtle; }
+  .record-choice strong { @apply text-body font-semibold; }
   .quick-section { @apply my-5; }
   .quick-grid { @apply grid grid-cols-2 gap-2; }
   .quick-button { @apply flex min-h-[60px] min-w-0 items-center gap-2 rounded-xl border border-line bg-surface px-2.5 text-left hover:border-primary-border hover:bg-primary-subtle; }

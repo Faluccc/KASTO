@@ -4,11 +4,10 @@ import { Icon, itemIcon } from '../components/Icon'
 import { TxList } from '../components/lists'
 import { Btn, Tile } from '../components/ui'
 import { units } from '../lib/format'
-import { quick } from '../navigation'
 import { useApp } from '../state/AppContext'
 
 export function Beranda() {
-  const { finance, open, go, greeting, owner, business, periodText, items, transactions, start, end } = useApp()
+  const { finance, open, go, greeting, owner, business, periodText, items, transactions, start, end, nav } = useApp()
   const { income, expenses, net, cash, availableCash, periodMovements, low } = finance
   const metrics = [
     ['Pemasukan', income, 'incoming', 'mint'],
@@ -27,7 +26,7 @@ export function Beranda() {
         {metrics.map(([label, value, icon, tone]) => <div className="metric panel" key={label}><Tile name={icon} tone={tone}/><p>{label}</p><strong>{rupiah(value)}</strong></div>)}
       </div>
     </section>
-    <section className="quick-section"><div className="section-title"><h2>Aksi Cepat</h2></div><div className="quick-grid">{quick.map(([label, icon, tone, kind]) => <button key={kind} className="quick-button" onClick={() => open(kind)}><Tile name={icon} tone={tone}/><strong>{label}</strong><Icon name="chevron" size={16}/></button>)}</div></section>
+    <section className="quick-section"><div className="section-title"><h2>Aksi Cepat</h2></div><div className="quick-grid">{nav.record.slice(0, 4).map(([label, icon, kind]) => <button key={kind} className="quick-button" onClick={() => open(kind)}><Tile name={icon} tone="violet"/><strong>Catat {label}</strong><Icon name="chevron" size={16}/></button>)}</div></section>
     <div className="insights">
       <Trend list={periodMovements} start={start} end={end}/>
       <section className="panel stock-panel"><div className="flex items-start justify-between gap-3"><div><h2>Pantauan Stok</h2><p className="subtitle">Cek persediaan yang perlu diisi.</p></div><Tile name="box" tone="violet"/></div>

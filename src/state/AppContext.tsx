@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type FormEvent } from '
 import { initialItems, initialTransactions, today, type Order, type Recipe } from '../data'
 import { computeFinance } from '../lib/finance'
 import { monthLabel, subDate } from '../lib/format'
+import { navFor } from '../navigation'
 
 export type Modal = { kind: string; id?: string }
 export type FormReader = (v: (key: string) => string, n: (key: string) => number) => void
@@ -52,6 +53,10 @@ export function useKastoState() {
     fn(v, key => Number(v(key)))
   }
 
+  const nav = navFor(business.type)
+  // Halaman produksi tidak ada untuk bisnis Perdagangan: kembali ke Beranda bila jenis bisnis diubah.
+  useEffect(() => { if (nav.hidden.includes(page)) setPage('Beranda') }, [business.type, page])
+
   const finance = computeFinance({ transactions, items, opening, reserve, start, end })
   const greeting = new Date().getHours() < 11 ? 'Selamat pagi' : new Date().getHours() < 15 ? 'Selamat siang' : new Date().getHours() < 19 ? 'Selamat sore' : 'Selamat malam'
   const matching = (text: string) => text.toLocaleLowerCase('id').includes(query.trim().toLocaleLowerCase('id'))
@@ -62,7 +67,7 @@ export function useKastoState() {
     modal, setModal, notice, setNotice, error, setError, query, setQuery, filter, setFilter, customerFilter, setCustomerFilter,
     channelFilter, setChannelFilter, productFilter, setProductFilter, start, setStart, end, setEnd, recipes, setRecipes,
     orders, setOrders, partners, setPartners, online, setOnline, prefs, setPrefs,
-    go, open, done, onForm, finance, greeting, matching, periodText,
+    nav, go, open, done, onForm, finance, greeting, matching, periodText,
   }
 }
 export type AppState = ReturnType<typeof useKastoState>

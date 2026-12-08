@@ -1,18 +1,18 @@
 import { Icon } from './components/Icon'
 import { Brand, Dialog } from './components/ui'
 import { fullScreenModals, modalContent } from './modals'
-import { mainNav, reportNames } from './navigation'
+import { reportNames } from './navigation'
 import { Screen } from './screens/Screen'
 import { AppContext, useKastoState } from './state/AppContext'
 
 /** Kerangka aplikasi: top bar, layar aktif, navigasi bawah, modal, dan toast. */
 export default function App() {
   const app = useKastoState()
-  const { page, modal, setModal, notice, setNotice, open, go, periodText, finance } = app
+  const { page, modal, setModal, notice, setNotice, open, go, periodText, finance, nav } = app
   const { low } = finance
   const detail = modalContent(app)
   const inReport = reportNames.includes(page)
-  const auxiliary = !mainNav.some(([label]) => label === page)
+  const auxiliary = !nav.main.some(([label]) => label === page)
   const toast = notice && <div className="toast" role="status"><Icon name="check" size={19}/><span>{notice}</span><button className="icon-button" aria-label="Tutup pesan" onClick={() => setNotice('')}><Icon name="close" size={17}/></button></div>
   return <AppContext.Provider value={app}><div className="app-shell">
     <header className="topbar">
@@ -27,7 +27,7 @@ export default function App() {
       {auxiliary && <button className="text-link section-back" onClick={() => inReport ? go('Laporan') : open('more')}><Icon name="back" size={17}/>{inReport ? 'Semua Laporan' : 'Menu KASTO'}</button>}
       <Screen page={page}/>
     </main>
-    <nav className="bottom-nav" aria-label="Navigasi utama">{mainNav.map(([label, icon]) => <button key={label} aria-current={page === label ? 'page' : inReport && label === 'Laporan' ? 'location' : undefined} onClick={() => go(label)}><span><Icon name={icon} size={21}/></span>{label}</button>)}</nav>
+    <nav className="bottom-nav" aria-label="Navigasi utama">{nav.main.map(([label, icon]) => <button key={label} aria-current={page === label ? 'page' : inReport && label === 'Laporan' ? 'location' : undefined} onClick={() => go(label)}><span><Icon name={icon} size={21}/></span>{label}</button>)}</nav>
     {modal && detail ? <Dialog key={`${modal.kind}-${modal.id || ''}`} title={String(detail[0])} full={fullScreenModals.includes(modal.kind)} close={() => setModal(null)} feedback={toast}>{detail[1]}</Dialog> : toast}
   </div></AppContext.Provider>
 }
