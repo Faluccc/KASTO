@@ -23,7 +23,13 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 
 export function Dialog({ title, close, full, children, feedback }: { title: string; close: () => void; full?: boolean; children: ReactNode; feedback: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const d = ref.current; d?.showModal(); return () => d?.close() }, [])
+  // Fokus kembali ke tombol yang membuka lembar ini setelah ditutup, agar pengguna keyboard dan
+  // pembaca layar tidak kehilangan posisi. Lembar yang membuka lembar lain meneruskan pembuka yang sama.
+  useEffect(() => {
+    const d = ref.current, opener = document.activeElement as HTMLElement | null
+    d?.showModal()
+    return () => { d?.close(); if (opener?.isConnected && !opener.closest('dialog')) opener.focus() }
+  }, [])
   return <dialog ref={ref} className={`dialog${full ? ' dialog-full' : ''}`} aria-labelledby="modal-heading" onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === e.currentTarget) close() }}>
     <header className="dialog-header"><h2 id="modal-heading">{title}</h2><button className="icon-button" aria-label="Tutup" autoFocus onClick={close}><Icon name="close"/></button></header>
     <div className="dialog-body">{children}</div>{feedback}

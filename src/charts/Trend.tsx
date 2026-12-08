@@ -29,14 +29,17 @@ export function Trend({ list, start, end }: { list: Transaction[]; start: string
     return `C${mid},${py} ${mid},${y} ${x},${y}`
   }).join(' ')
   const line = points(series === 'Laba' ? 'profit' : series === 'Pengeluaran' ? 'expense' : 'income')
-  const mainColor = series === 'Pengeluaran' ? 'var(--color-chart-2)' : 'var(--color-chart-1)'
+  // Teks alternatif: nilai tiap titik untuk seri yang tampil, agar pembaca layar mendapat isi grafik.
+  const valueOf = (b: typeof buckets[number]) => series === 'Laba' ? `laba ${rupiah(b.profit)}` : series === 'Pengeluaran' ? `pengeluaran ${rupiah(b.expense)}` : series === 'Pemasukan' ? `pemasukan ${rupiah(b.income)}` : `pemasukan ${rupiah(b.income)}, pengeluaran ${rupiah(b.expense)}`
+  const summary = `Grafik ${series === 'Semua' ? 'pemasukan dan pengeluaran' : series.toLowerCase()} per kelompok tanggal. ${buckets.map(b => `Mulai ${monthLabel(b.first)}: ${valueOf(b)}`).join('. ')}.`
+  const mainColor =series === 'Pengeluaran' ? 'var(--color-chart-2)' : 'var(--color-chart-1)'
   return <section className="panel chart-panel">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>Performa Keuangan</h2><p className="subtitle">Pantau arus kas bisnis kamu.</p></div><select className="compact-select" aria-label="Tren keuangan" value={series} onChange={e => { setSeries(e.target.value); setActive(null) }}>{['Semua', 'Pemasukan', 'Pengeluaran', 'Laba'].map(v => <option key={v}>{v}</option>)}</select></div>
     <div className="chart-frame">
       <div className="chart-axis">{[4, 3, 2, 1, 0].map(i => { const value = bottom + (max - bottom) * i / 4; return <span key={i}>{value ? `${units(value / 1000000)} jt` : '0'}</span> })}</div>
       <div className="min-w-0 flex-1">
         <div className="plot">
-          <svg viewBox="0 0 550 138" preserveAspectRatio="none" aria-label="Grafik tren keuangan" role="img">
+          <svg viewBox="0 0 550 138" preserveAspectRatio="none" aria-label={summary} role="img">
             <defs><linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stopColor={mainColor} stopOpacity=".16"/><stop offset="1" stopColor={mainColor} stopOpacity=".015"/></linearGradient></defs>
             {[8, 38.5, 69, 99.5, 130].map(y => <path key={y} d={`M0 ${y}H550`} stroke="var(--color-line)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke"/>)}
             {line.length > 1 && <path d={`${path(line)} L${line.at(-1)?.[0]},130 L${line[0][0]},130 Z`} fill="url(#trend-fill)"/>}
