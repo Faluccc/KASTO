@@ -7,6 +7,11 @@ import { navFor } from '../navigation'
 export type Modal = { kind: string; id?: string }
 export type FormReader = (v: (key: string) => string, n: (key: string) => number) => void
 
+const sampleRecipes: Recipe[] = [{ id: 'R01', name: 'Resep Keripik Pisang Original', product: 'P01', ingredients: [{ item: 'B01', qty: .15 }, { item: 'B02', qty: .04 }, { item: 'B03', qty: .015 }] }]
+const samplePartners = [{ name: 'UD Sumber Pangan', type: 'Supplier' }, { name: 'Toko Oleh-Oleh Batam', type: 'Reseller' }]
+const sampleOpening = 11015000
+const sampleReserve = 2500000
+
 /** Semua state aplikasi, aksi navigasi, dan angka keuangan turunan. Dipakai sekali di App. */
 export function useKastoState() {
   const [page, setPage] = useState('Beranda')
@@ -14,8 +19,8 @@ export function useKastoState() {
   const [transactions, setTransactions] = useState(initialTransactions)
   const [business, setBusiness] = useState({ name: '21 Snack Batam', category: 'Makanan & Minuman', type: 'Hybrid', address: 'Batam, Kepulauan Riau', phone: '081234567321' })
   const [owner, setOwner] = useState('Rizky Pratama')
-  const [opening, setOpening] = useState(11015000)
-  const [reserve, setReserve] = useState(2500000)
+  const [opening, setOpening] = useState(sampleOpening)
+  const [reserve, setReserve] = useState(sampleReserve)
   const [modal, setModal] = useState<Modal | null>(null)
   const [notice, setNotice] = useState('')
   /** Aksi Urungkan untuk toast terakhir (mis. setelah membatalkan penjualan). */
@@ -28,9 +33,9 @@ export function useKastoState() {
   const [productFilter, setProductFilter] = useState('Semua')
   const [start, setStart] = useState(subDate(29))
   const [end, setEnd] = useState(today())
-  const [recipes, setRecipes] = useState<Recipe[]>([{ id: 'R01', name: 'Resep Keripik Pisang Original', product: 'P01', ingredients: [{ item: 'B01', qty: .15 }, { item: 'B02', qty: .04 }, { item: 'B03', qty: .015 }] }])
+  const [recipes, setRecipes] = useState<Recipe[]>(sampleRecipes)
   const [orders, setOrders] = useState<Order[]>([])
-  const [partners, setPartners] = useState([{ name: 'UD Sumber Pangan', type: 'Supplier' }, { name: 'Toko Oleh-Oleh Batam', type: 'Reseller' }])
+  const [partners, setPartners] = useState(samplePartners)
   const [online, setOnline] = useState(navigator.onLine)
   const [prefs, setPrefs] = useState({ units: 'pcs, kg, liter', categories: 'Penjualan, Bahan baku, Operasional' })
   useEffect(() => {
@@ -54,6 +59,10 @@ export function useKastoState() {
   const done = (text: string) => { setModal(null); setError(''); setUndo(null); setNotice(text) }
   /** Seperti done, tetapi toast menampilkan tombol Urungkan yang menjalankan evert. */
   const doneUndoable = (text: string, revert: () => void) => { setModal(null); setError(''); setUndo(() => revert); setNotice(text) }
+  /** Isi aplikasi dengan data contoh (onboarding: Coba dengan data contoh). */
+  const loadSample = () => { setItems(initialItems); setTransactions(initialTransactions); setRecipes(sampleRecipes); setOrders([]); setPartners(samplePartners); setOpening(sampleOpening); setReserve(sampleReserve) }
+  /** Kosongkan semua catatan (onboarding: Mulai dari awal). Saldo kas awal diisi dari konfigurasi. */
+  const startEmpty = (openingCash: number) => { setItems([]); setTransactions([]); setRecipes([]); setOrders([]); setPartners([]); setOpening(openingCash); setReserve(0) }
   const runUndo = () => { undo?.(); setUndo(null); setNotice('Dikembalikan seperti semula.') }
 
   // Tombol kembali Android/browser: tutup lembar dulu, lalu kembali ke Beranda, baru keluar.
@@ -95,7 +104,7 @@ export function useKastoState() {
     modal, setModal, notice, setNotice, undo, runUndo, doneUndoable, error, setError, query, setQuery, filter, setFilter, customerFilter, setCustomerFilter,
     channelFilter, setChannelFilter, productFilter, setProductFilter, start, setStart, end, setEnd, recipes, setRecipes,
     orders, setOrders, partners, setPartners, online, setOnline, prefs, setPrefs,
-    nav, go, open, done, onForm, finance, greeting, matching, periodText,
+    nav, loadSample, startEmpty, go, open, done, onForm, finance, greeting, matching, periodText,
   }
 }
 export type AppState = ReturnType<typeof useKastoState>

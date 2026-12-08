@@ -103,6 +103,7 @@
     @apply sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-line bg-surface;
     padding: calc(10px + env(safe-area-inset-top, 0px)) max(var(--gutter), env(safe-area-inset-right)) 10px max(var(--gutter), env(safe-area-inset-left));
   }
+  .offline-bar { @apply sticky z-10 flex items-center gap-2 border-b border-warning/30 bg-warning-soft px-4 py-2 text-caption text-warning; top: calc(65px + env(safe-area-inset-top, 0px)); }
   .top-actions { @apply flex shrink-0 items-center gap-1 text-ink-soft; }
   .icon-button { @apply grid size-11 shrink-0 place-items-center rounded-lg text-inherit hover:bg-primary-soft; }
   .bell { @apply relative; }

@@ -8,7 +8,7 @@ import { AppContext, useKastoState } from './state/AppContext'
 /** Kerangka aplikasi: top bar, layar aktif, navigasi bawah, modal, dan toast. */
 export default function App() {
   const app = useKastoState()
-  const { page, modal, setModal, notice, setNotice, undo, runUndo, open, go, periodText, finance, nav } = app
+  const { page, modal, setModal, notice, setNotice, undo, runUndo, open, go, periodText, finance, nav, online } = app
   const { low } = finance
   const detail = modalContent(app)
   const inReport = reportNames.includes(page)
@@ -23,6 +23,7 @@ export default function App() {
         <button className="icon-button" aria-label="Menu lainnya" onClick={() => open('more')}><Icon name="more"/></button>
       </div>
     </header>
+    {!online && <div className="offline-bar" role="status"><Icon name="offline" size={18}/><span><strong>Offline.</strong> Kamu tetap bisa mencatat selama halaman ini terbuka.</span></div>}
     <main className="main-content" id="main-content">
       {auxiliary && <button className="text-link section-back" onClick={() => inReport ? go('Laporan') : open('more')}><Icon name="back" size={17}/>{inReport ? 'Semua Laporan' : 'Menu KASTO'}</button>}
       <Screen page={page}/>

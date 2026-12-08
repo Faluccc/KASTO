@@ -47,6 +47,6 @@ export function Beranda() {
         : <p className="record"><Tile name="check" tone="mint"/><span className="record-text"><strong>Semua aman</strong><small>Tidak ada stok rendah atau tagihan dalam 30 hari.</small></span></p>}
     </section>
     <Trend list={periodMovements} start={start} end={end}/>
-    <section className="panel activity"><div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4"><h2>Aktivitas Terbaru</h2><button className="text-link" onClick={() => go('Transaksi')}>Lihat semua <Icon name="arrow" size={16}/></button></div><TxList list={transactions.slice(0, 4)}/></section>
+    <section className="panel activity"><div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4"><h2>Aktivitas Terbaru</h2><button className="text-link" onClick={() => go('Transaksi')}>Lihat semua <Icon name="arrow" size={16}/></button></div><TxList list={transactions.slice(0, 4)} empty="Tekan Catat untuk mencatat transaksi pertama."/></section>
   </>
 }
