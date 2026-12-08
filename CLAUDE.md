@@ -17,6 +17,27 @@ Struktur:
 
 Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via corepack). Tes keuangan: `src/lib/finance.test.ts` dengan data uji tetap di `finance.fixture.ts` (node:test bawaan, tanpa dependensi).
 
+## Sistem desain
+- Semua warna dan ukuran teks hanya di `@theme` pada `src/index.css`. Di TSX pakai utilitas token (`bg-primary`, `text-primary-text`, `text-danger`, `text-caption`) atau `var(--color-*)` untuk SVG. Jangan menulis heks atau `text-[..px]` baru.
+- Warna: `primary` (+ `-hover`, `-active`, `-text`, `-soft`, `-subtle`, `-border`, `-glow`), `success`, `warning`, `danger`, `info` (masing-masing punya `-soft` untuk latar), netral `ink`, `ink-soft`, `muted`, `line`, `surface`, `shell`, `canvas`. Grafik: `chart-1`, `chart-2`.
+- Teks: `display` 32, `page` 30 (h1), `dialog` 20, `section` 18 (h2), `metric` 16, `body` 14, `caption` 13 (keterangan, badge), `label` 12 (batas minimum: sumbu grafik, eyebrow).
+- Tombol: `Btn` = satu aksi utama, `secondary` = aksi biasa, `danger` = aksi berisiko dengan garis merah, ditaruh di `DangerZone` di bawah, terpisah dari aksi biasa.
+- Ikon jenis persediaan: `itemIcon(type)` (daun = Bahan Baku, kotak = Produk Jadi, label harga = Barang Dagang).
+
+## Glosarium (penamaan UI)
+| Kata | Dipakai untuk | Contoh |
+|---|---|---|
+| **Catat** | Mencatat kejadian/transaksi. Dipakai sama di menu, tombol, dan judul modal. | Catat Transaksi, Catat Penjualan, Catat Pembelian, Catat Pengeluaran, Catat Pembayaran, Catat Produksi, Catat Hasil Produksi, Catat Stok Masuk |
+| **Tambah** | Menambah data master (bukan kejadian). | Tambah Item, Tambah Mitra, Tambah Resep |
+| **Ubah** | Mengubah data master. Jangan pakai "Edit". | Ubah Item, Ubah Resep |
+| **Simpan** | Tombol kirim di form. | Simpan, Simpan Penjualan, Simpan Rencana Produksi |
+| **Batalkan** | Aksi berisiko yang menghapus/membalik data. Selalu gaya `danger`. | Batalkan Penjualan |
+| **Batal / Kembali** | Menutup form tanpa menyimpan (Kembali dipakai di konfirmasi aksi berisiko). | |
+| Pemasukan / Pengeluaran | Jenis transaksi kas (bukan "kas masuk/keluar" kecuali di Arus Kas). | |
+| Pendanaan | Pinjaman, setoran modal, prive. | |
+| Prive | Uang usaha yang diambil untuk pribadi. | |
+| HPP | Harga pokok penjualan/produksi. | |
+
 ## Keputusan pencatatan keuangan
 - Laba Rugi: pendapatan penjualan = hanya Penjualan. Pemasukan selain pendanaan = "Pendapatan lain" (tidak ikut laba kotor, ikut laba bersih). Laba kotor = penjualan − HPP.
 - Piutang/Utang: laporan menampilkan semua tagihan yang masih terbuka per akhir periode, dari tanggal transaksi berapa pun.

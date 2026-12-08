@@ -16,6 +16,6 @@ export function ProductionForm({ items, recipes, cancel, save }: { items: Item[]
     <Field label="Target produksi (unit)"><input min="1" step="1" type="number" required value={target || ''} onChange={e => setTarget(Number(e.target.value))}/></Field>
     {materials.length > 0 && <div className="calculation">{materials.map(m => { const raw=items.find(i=>i.id===m.item); return <div key={m.item}><span>{raw?.name}</span><strong>{units(m.qty)} / {units(raw?.qty || 0)} {raw?.unit}</strong></div> })}</div>}
     {insufficient && <p className="form-error" role="alert">Stok bahan tidak mencukupi. Kurangi target atau tambah stok terlebih dahulu.</p>}
-    <div className="form-footer"><Btn secondary onClick={cancel}>Batal</Btn><Btn type="submit" disabled={!recipe || !target || insufficient}>Konfirmasi Produksi</Btn></div>
+    <div className="form-footer"><Btn secondary onClick={cancel}>Batal</Btn><Btn type="submit" disabled={!recipe || !target || insufficient}>Simpan Rencana Produksi</Btn></div>
   </form>
 }
