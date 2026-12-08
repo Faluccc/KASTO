@@ -30,6 +30,8 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
 - Angka di kartu ringkasan memakai `compactRupiah()` ("Rp 3,8 jt") dengan nilai lengkap untuk pembaca layar. Tabel dan laporan tetap `rupiah()` lengkap.
 - Periode: satu komponen `PeriodButton` (chip). Filter cepat: `FilterChips`; filter tambahan di lembar lewat `FilterButton` (menampilkan jumlah filter aktif). Jangan pakai `<select>` untuk filter daftar.
 - Aksi berisiko yang bisa dibalik memakai `doneUndoable(teks, revert)` agar toast menampilkan **Urungkan**.
+- Hapus: efek ke stok dihitung di `src/lib/records.ts` (teruji di `records.test.ts`). Pembelian yang barangnya sudah terpakai, produksi yang hasilnya sudah terjual, dan item yang sudah tercatat di transaksi/produksi tidak bisa dihapus; layar menjelaskan alasannya.
+- Produk baru (jenis makanan baru) dibuat bersama resepnya lewat pilihan **+ Produk baru…** di form Resep atau Catat Produksi, atau tombol **Produk Baru** di layar Produksi. SKU otomatis (`nextSku`), stok awal 0.
 - Tombol kembali Android: lembar ditutup dulu, lalu kembali ke Beranda (sudah ditangani di `AppContext`).
 - Istilah keuangan dijelaskan lewat `Term` (ikon i) dengan teks di `src/glossary.ts`.
 
@@ -40,7 +42,7 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
 | **Tambah** | Menambah data master (bukan kejadian). | Tambah Item, Tambah Mitra, Tambah Resep |
 | **Ubah** | Mengubah data master. Jangan pakai "Edit". | Ubah Item, Ubah Resep |
 | **Simpan** | Tombol kirim di form. | Simpan, Simpan Penjualan, Simpan Rencana Produksi |
-| **Batalkan** | Aksi berisiko yang menghapus/membalik data. Selalu gaya `danger`. | Batalkan Penjualan |
+| **Hapus** | Aksi berisiko yang menghapus data dan membalik efeknya ke stok. Selalu gaya `danger`, di `DangerZone`, lewat modal konfirmasi `delete` (`modals/remove.tsx`), dengan Urungkan. | Hapus Transaksi, Hapus Produksi, Hapus Item, Hapus Resep, Hapus Mitra |
 | **Batal / Kembali** | Menutup form tanpa menyimpan (Kembali dipakai di konfirmasi aksi berisiko). | |
 | Pemasukan / Pengeluaran | Jenis transaksi kas (bukan "kas masuk/keluar" kecuali di Arus Kas). | |
 | Pendanaan | Pinjaman, setoran modal, prive. | |

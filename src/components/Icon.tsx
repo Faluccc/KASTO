@@ -34,7 +34,8 @@ const glyphs: Record<string, ReactNode> = {
   tag: <><path d="M3 11.5V4a1 1 0 0 1 1-1h7.5L21 12.5 12.5 21 3 11.5Z"/><circle cx="7.5" cy="7.5" r="1.5"/></>,
   share: <><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.5m-7.6 6.9 7.6 4.5"/></>,
   download: <><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14"/></>,
-  message: <><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9.5h8M8 12.5h5"/></>,}
+  message: <><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9.5h8M8 12.5h5"/></>,
+  trash: <><path d="M4 7h16M9 7V4h6v3m-9 0 1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6m4-6v6"/></>,}
 
 /** Ikon untuk jenis persediaan, agar Bahan Baku, Produk Jadi, dan Barang Dagang bisa dibedakan tanpa warna. */
 export const itemIcon = (type: string) => (type === 'Bahan Baku' ? 'leaf' : type === 'Barang Dagang' ? 'tag' : 'box')

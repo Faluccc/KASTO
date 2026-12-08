@@ -2,11 +2,12 @@ import type { AppState } from '../state/AppContext'
 import { modalHelpers, type ModalResult } from './helpers'
 import { menuModals } from './menu'
 import { productionModals } from './production'
+import { removeModals } from './remove'
 import { settingsModals } from './settings'
 import { stockModals } from './stock'
 import { transactionModals } from './transactions'
 
-const builders = [transactionModals, menuModals, stockModals, productionModals, settingsModals]
+const builders = [removeModals, transactionModals, menuModals, stockModals, productionModals, settingsModals]
 
 /** Modal yang tampil layar penuh (bukan bottom sheet). */
 export const fullScreenModals = ['splash','welcome','register','login','forgot','setup','configuration','pos']
