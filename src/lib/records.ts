@@ -1,0 +1,105 @@
+import type { Item, Order, Recipe, Transaction } from '../data.ts'
+import { moveItem } from './stock.ts'
+
+// Menambah produk baru dan menghapus catatan (transaksi, produksi, item) beserta efeknya ke stok.
+// Semua fungsi murni: mengembalikan data baru, atau pesan galat bila tidak bisa dihapus.
+
+/** SKU berikutnya untuk awalan tertentu, mis. P01, P02 → P03. */
+export function nextSku(items: Item[], prefix: string) {
+  const used = items.map(i => i.id).filter(id => id.startsWith(prefix)).map(id => Number(id.slice(prefix.length))).filter(Number.isFinite)
+  let n = Math.max(0, ...used) + 1
+  while (items.some(i => i.id === `${prefix}${String(n).padStart(2, '0')}`)) n++
+  return `${prefix}${String(n).padStart(2, '0')}`
+}
+
+/** Produk jadi baru tanpa stok. Biayanya terisi saat produksi pertama selesai. */
+export function newProduct(items: Item[], fields: { name: string; unit: string; price?: number; category?: string }): Item {
+  return { id: nextSku(items, 'P'), name: fields.name, type: 'Produk Jadi', category: fields.category || 'Produk', unit: fields.unit, qty: 0, min: 0, cost: 0, ...(fields.price ? { price: fields.price } : {}), moves: [] }
+}
+
+/** Baris barang dari transaksi (rincian, atau item tunggal pada data lama). */
+export function stockLines(t: Transaction) {
+  if (t.lines?.length) return t.lines
+  return t.item && t.qty ? [{ item: t.item, qty: t.qty, price: 0 }] : []
+}
+
+/**
+ * Stok setelah transaksi dihapus. Penjualan: barang kembali ke stok.
+ * Pembelian: barang ditarik dari stok dan biaya rata-rata dihitung mundur.
+ * Gagal bila barang dari pembelian itu sudah terpakai.
+ */
+export function itemsWithoutTransaction(items: Item[], t: Transaction, date?: string): { items: Item[] } | { error: string } {
+  const lines = stockLines(t)
+  const sale = t.type === 'Penjualan', purchase = t.type === 'Pembelian'
+  if (!lines.length || (!sale && !purchase)) return { items }
+  if (purchase) {
+    const short = lines.map(l => items.find(i => i.id === l.item)).find((i, n) => i && i.qty < lines[n].qty)
+    if (short) return { error: `Stok ${short.name} tinggal ${short.qty} ${short.unit}, lebih sedikit dari jumlah pembelian ini. Catat penyesuaian stok dulu bila barangnya memang sudah terpakai.` }
+  }
+  const note = `Hapus ${t.id}`
+  return {
+    items: items.map(i => {
+      const l = lines.find(a => a.item === i.id)
+      if (!l) return i
+      if (sale) return moveItem(i, l.qty, note, date)
+      const left = i.qty - l.qty
+      const cost = left > 0 ? Math.max(0, (i.qty * i.cost - l.qty * l.price) / left) : i.cost
+      return moveItem(i, -l.qty, note, date, cost)
+    }),
+  }
+}
+
+/**
+ * Stok setelah produksi dihapus. Produksi yang belum selesai tidak mengubah stok.
+ * Produksi selesai: bahan kembali, unit bagus ditarik, dan biaya rata-rata produk dihitung mundur.
+ */
+export function itemsWithoutOrder(items: Item[], order: Order, date?: string): { items: Item[] } | { error: string } {
+  if (order.status !== 'Selesai') return { items }
+  const good = order.good || 0
+  const product = items.find(i => i.id === order.product)
+  if (product && product.qty < good) return { error: `Stok ${product.name} tinggal ${product.qty} ${product.unit}, lebih sedikit dari hasil produksi ini (${good}). Sebagian sudah terjual, jadi produksi ini tidak bisa dihapus.` }
+  const note = `Hapus ${order.id}`
+  return {
+    items: items.map(i => {
+      const m = order.materials.find(a => a.item === i.id)
+      if (m) return moveItem(i, m.qty, note, date)
+      if (i.id !== order.product || !good) return i
+      const left = i.qty - good
+      const cost = left > 0 ? Math.max(0, (i.qty * i.cost - (order.total || 0)) / left) : i.cost
+      return moveItem(i, -good, note, date, cost)
+    }),
+  }
+}
+
+/** Di mana saja item dipakai. Item yang sudah tercatat di transaksi atau produksi tidak boleh dihapus. */
+export function itemUsage(id: string, data: { transactions: Transaction[]; recipes: Recipe[]; orders: Order[] }) {
+  return {
+    transactions: data.transactions.filter(t => stockLines(t).some(l => l.item === id)).length,
+    orders: data.orders.filter(o => o.product === id || o.materials.some(m => m.item === id)).length,
+    /** Resep untuk produk ini: ikut terhapus bersama itemnya. */
+    ownRecipes: data.recipes.filter(r => r.product === id),
+    /** Resep produk lain yang memakai item ini sebagai bahan. */
+    ingredientOf: data.recipes.filter(r => r.product !== id && r.ingredients.some(m => m.item === id)),
+  }
+}
+
+/** Alasan item tidak boleh dihapus, atau null bila boleh. */
+export function itemDeleteBlocker(usage: ReturnType<typeof itemUsage>) {
+  if (usage.transactions) return `Item ini tercatat di ${usage.transactions} transaksi. Hapus transaksinya dulu agar laporan tetap cocok.`
+  if (usage.orders) return `Item ini tercatat di ${usage.orders} produksi. Hapus produksinya dulu agar laporan tetap cocok.`
+  if (usage.ingredientOf.length) return `Item ini dipakai sebagai bahan di ${usage.ingredientOf.map(r => r.name).join(', ')}. Ubah resep itu dulu.`
+  return null
+}
+
+/** Kembalikan entri ke posisi semula bila belum ada (untuk Urungkan). */
+export function reinsert<T>(list: T[], entry: T, position: number, same: (a: T) => boolean) {
+  if (list.some(same)) return list
+  const at = Math.max(0, Math.min(position, list.length))
+  return [...list.slice(0, at), entry, ...list.slice(at)]
+}
+
+/** Kembalikan item yang berubah ke keadaan sebelum dihapus (untuk Urungkan). */
+export function restoreItems(list: Item[], before: Item[]) {
+  const byId = new Map(before.map(i => [i.id, i]))
+  return list.map(i => byId.get(i.id) ?? i)
+}
