@@ -24,7 +24,7 @@ function ReportBody({ page, embedded }: { page: string; embedded: boolean }) {
   const { receivablesAtEnd, payablesAtEnd, sales, periodMovements, current } = finance
   // Piutang/Utang: semua tagihan yang masih terbuka per akhir periode, dari tanggal transaksi berapa pun.
   const lists = page === 'Piutang' ? receivablesAtEnd : page === 'Utang' ? payablesAtEnd : page === 'Laporan Penjualan' ? sales : page === 'Arus Kas' ? transactions.filter(t => periodMovements.some(m => m.id === t.id)) : current
-  return <>{!embedded && <PageHead title={page} text={page === 'Neraca' ? 'Posisi bisnis saat ini, bukan saldo historis untuk periode terpilih.' : 'Tinjau ringkasan dan rincian catatan bisnis.'} action={<PeriodButton/>}/>}
+  return <>{!embedded && <PageHead title={page} term={page} text={page === 'Neraca' ? 'Posisi bisnis saat ini, bukan saldo historis untuk periode terpilih.' : 'Tinjau ringkasan dan rincian catatan bisnis.'} action={<PeriodButton/>}/>}
     {page === 'Laba Rugi' && <LabaRugi embedded={embedded}/>}
     {page === 'Arus Kas' && <ArusKas embedded={embedded}/>}
     {page === 'Neraca' && <Neraca embedded={embedded}/>}

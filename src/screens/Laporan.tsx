@@ -1,5 +1,5 @@
 import { Icon } from '../components/Icon'
-import { PageHead, PeriodButton } from '../components/lists'
+import { PageHead, PeriodButton, Term } from '../components/lists'
 import { Tile } from '../components/ui'
 import { reportIcons } from '../navigation'
 import { useApp } from '../state/AppContext'
@@ -14,7 +14,7 @@ export function Laporan() {
       <div className="report-grid pb-3">{nav.reports.map((name, i) => <button key={name} className="panel report-tile" onClick={() => go(name)}><Tile name={reportIcons[name]} tone={i % 2 ? 'mint' : 'violet'}/><strong>{name.replace('Laporan ', '')}</strong></button>)}</div>
     </details>
     <div className="grid gap-6">{nav.reports.map((name, i) => <section key={name} aria-labelledby={`report-${i}`}>
-      <div className="mb-2 flex items-center gap-2"><Tile name={reportIcons[name]} tone={i % 2 ? 'mint' : 'violet'}/><h2 className="min-w-0 flex-1" id={`report-${i}`}>{name.replace('Laporan ', '')}</h2><button className="text-link" aria-label={`Buka laporan ${name.replace('Laporan ', '')}`} onClick={() => go(name)}>Buka <Icon name="chevron" size={16}/></button></div>
+      <div className="mb-2 flex items-center gap-2"><Tile name={reportIcons[name]} tone={i % 2 ? 'mint' : 'violet'}/><h2 className="flex min-w-0 flex-1 items-center gap-1" id={`report-${i}`}>{name.replace('Laporan ', '')}<Term name={name}/></h2><button className="text-link" aria-label={`Buka laporan ${name.replace('Laporan ', '')}`} onClick={() => go(name)}>Buka <Icon name="chevron" size={16}/></button></div>
       {name === 'Neraca' && <p className="subtitle mb-2">Posisi bisnis saat ini, bukan saldo historis untuk periode terpilih.</p>}
       {name === 'Persediaan' && <p className="subtitle mb-2">Stok saat ini; riwayat pergerakan mengikuti periode terpilih.</p>}
       <ReportPage page={name} embedded/>

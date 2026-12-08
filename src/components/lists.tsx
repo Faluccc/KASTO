@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { rupiah, type Item, type Transaction } from '../data'
 import { isIn, isOut, paid } from '../lib/finance'
 import { monthLabel, units } from '../lib/format'
+import { glossary } from '../glossary'
 import { txIcon } from '../navigation'
 import { useApp } from '../state/AppContext'
 import { Icon, itemIcon } from './Icon'
@@ -19,8 +20,15 @@ export function ItemList({ list }: { list: Item[] }) {
   return <div className="record-list">{!list.length ? <Empty title="Belum ada item di sini." text="Ubah filter atau tambahkan item untuk mulai mengelola stok."/> : list.map(i => <button className="record" key={i.id} onClick={() => open('item-detail', i.id)}><Tile name={itemIcon(i.type)} tone="violet"/><span className="record-text"><strong>{i.name}</strong><small>{i.id} · {i.type} · {i.category}</small></span><span className="record-amount"><strong>{units(i.qty)} {i.unit}</strong><Badge tone={i.qty <= i.min ? 'amber' : 'mint'}>{i.qty <= i.min ? 'Stok rendah' : 'Stok aman'}</Badge></span></button>)}</div>
 }
 
-export function PageHead({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
-  return <div className="page-head"><div><h1>{title}</h1><p className="subtitle">{text}</p></div>{action}</div>
+/** Ikon (i) yang membuka penjelasan istilah. Tidak tampil bila istilah tidak ada di glosarium. */
+export function Term({ name }: { name: string }) {
+  const { open } = useApp()
+  if (!glossary[name]) return null
+  return <button type="button" className="term" aria-label={`Apa itu ${name}?`} onClick={() => open('term', name)}><Icon name="info" size={18}/></button>
+}
+
+export function PageHead({ title, text, action, term }: { title: string; text: string; action?: ReactNode; term?: string }) {
+  return <div className="page-head"><div><h1 className="flex items-center gap-1">{title}{term && <Term name={term}/>}</h1><p className="subtitle">{text}</p></div>{action}</div>
 }
 
 export function Stats({ entries }: { entries: [string, string][] }) {

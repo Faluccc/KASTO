@@ -265,6 +265,10 @@
   .field :is(input,select,textarea) { @apply w-full; }
   .field select { @apply pr-2; }
   .form-footer { @apply mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2 border-t border-line pt-4; }
+  .advanced { @apply rounded-lg border border-line px-3; }
+  .advanced > summary { @apply flex min-h-11 cursor-pointer items-center font-semibold text-ink-soft; }
+  .advanced[open] { @apply pb-3; }
+  .term { @apply -my-2 inline-grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-primary-soft hover:text-primary-text; }
   .form-error { @apply rounded-lg bg-danger-soft px-3 py-2 text-danger; }
   .line-item { @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_44px] gap-2 rounded-lg border border-line p-2; }
   .line-item > strong { @apply col-span-2 self-center; }
