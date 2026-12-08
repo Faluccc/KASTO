@@ -7,10 +7,16 @@ export function Badge({ children, tone = 'mint' }: { children: ReactNode; tone?:
 
 export function Tile({ name, tone }: { name: string; tone: string }) { return <span className={`icon-tile ${tone}`}><Icon name={name} /></span> }
 
-export function Empty({ title, text }: { title: string; text: string }) { return <div className="grid justify-items-center gap-2 py-10 text-center"><Tile name="box" tone="violet"/><strong>{title}</strong><p className="text-sm text-muted">{text}</p></div> }
+export function Empty({ title, text }: { title: string; text: string }) { return <div className="grid justify-items-center gap-2 py-10 text-center"><Tile name="box" tone="violet"/><strong>{title}</strong><p className="text-body text-muted">{text}</p></div> }
 
-export function Btn({ children, onClick, icon, secondary, type = 'button', disabled }: { children: ReactNode; onClick?: () => void; icon?: string; secondary?: boolean; type?: 'button' | 'submit'; disabled?: boolean }) {
-  return <button type={type} onClick={onClick} disabled={disabled} className={secondary ? 'btn btn-secondary' : 'btn btn-primary'}>{icon && <Icon name={icon} size={17}/>} {children}</button>
+/** Tombol. Default = aksi utama. `secondary` = aksi biasa. `danger` = aksi berisiko (batalkan/hapus), garis merah. */
+export function Btn({ children, onClick, icon, secondary, danger, type = 'button', disabled }: { children: ReactNode; onClick?: () => void; icon?: string; secondary?: boolean; danger?: boolean; type?: 'button' | 'submit'; disabled?: boolean }) {
+  return <button type={type} onClick={onClick} disabled={disabled} className={danger ? 'btn btn-danger' : secondary ? 'btn btn-secondary' : 'btn btn-primary'}>{icon && <Icon name={icon} size={17}/>} {children}</button>
+}
+
+/** Area aksi berisiko: dipisah di bawah dengan garis, dengan penjelasan singkat. */
+export function DangerZone({ text, children }: { text: string; children: ReactNode }) {
+  return <div className="danger-zone"><p>{text}</p>{children}</div>
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="field"><span>{label}</span>{children}</label> }

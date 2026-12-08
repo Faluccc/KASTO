@@ -25,7 +25,13 @@ const glyphs: Record<string, ReactNode> = {
   store: <><path d="M3 9l2-5h14l2 5v2a3 3 0 0 1-5 2 3 3 0 0 1-4 0 3 3 0 0 1-4 0 3 3 0 0 1-5-2V9Zm2 5v6h14v-6M10 20v-4h4v4M3 9h18"/></>,
   eye: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></>,
   cloud: <><path d="M6 18h12a4 4 0 1 0-.6-8 6 6 0 0 0-11.5 1A3.5 3.5 0 0 0 6 18Z"/></>,
+  // Jenis persediaan: daun = bahan baku, kotak = produk jadi, label harga = barang dagang
+  leaf: <><path d="M5 20c0-9 6-15 15-15 0 9-6 15-15 15Z"/><path d="M5 20 14 11"/></>,
+  tag: <><path d="M3 11.5V4a1 1 0 0 1 1-1h7.5L21 12.5 12.5 21 3 11.5Z"/><circle cx="7.5" cy="7.5" r="1.5"/></>,
 }
+
+/** Ikon untuk jenis persediaan, agar Bahan Baku, Produk Jadi, dan Barang Dagang bisa dibedakan tanpa warna. */
+export const itemIcon = (type: string) => (type === 'Bahan Baku' ? 'leaf' : type === 'Barang Dagang' ? 'tag' : 'box')
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">{glyphs[name] || glyphs.box}</svg>

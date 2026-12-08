@@ -11,9 +11,9 @@ export type ModalBuilder = (app: AppState, modal: Modal, h: ModalHelpers) => Mod
 export type ModalHelpers = ReturnType<typeof modalHelpers>
 
 export function modalHelpers(app: AppState) {
-  const fieldsFooter = (label = 'Simpan', disabled = false) => <div className="form-footer"><Btn secondary onClick={() => app.setModal(null)}>Batal</Btn><Btn type="submit" disabled={disabled}>{label}</Btn></div>
-  /** Form standar modal: isi, pesan galat, lalu tombol Batal + simpan. */
-  const form = (children: ReactNode, submit: FormReader, label?: string) => <form className="form-stack" onSubmit={e => app.onForm(e, submit)}>{children}{app.error && <p className="form-error" role="alert">{app.error}</p>}{fieldsFooter(label)}</form>
+  const fieldsFooter = (label = 'Simpan', danger = false) => <div className="form-footer"><Btn secondary onClick={() => app.setModal(null)}>{danger ? 'Kembali' : 'Batal'}</Btn><Btn type="submit" danger={danger}>{label}</Btn></div>
+  /** Form standar modal: isi, pesan galat, lalu tombol Batal + simpan. `danger` untuk konfirmasi aksi berisiko. */
+  const form = (children: ReactNode, submit: FormReader, label?: string, danger = false) => <form className="form-stack" onSubmit={e => app.onForm(e, submit)}>{children}{app.error && <p className="form-error" role="alert">{app.error}</p>}{fieldsFooter(label, danger)}</form>
   const row = (label: string, val: ReactNode) => <div className="detail-row"><span>{label}</span><strong>{val}</strong></div>
   const dateField = <Field label="Tanggal"><input required type="date" name="date" defaultValue={today()}/></Field>
   return { form, row, dateField }
