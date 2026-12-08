@@ -135,6 +135,69 @@ export function compareValues<K extends string>(current: Record<K, number>, prev
 export const periodChange = (amount: number, base: number, fmt: (n: number) => string) =>
   base ? `${amount >= base ? '+' : '−'}${fmt(Math.abs((amount - base) / base) * 100)}%` : '—'
 
+// ---------- Arus Kas per kelompok dan per akun ----------
+
+/** Akun kas yang dikenal. Nilai `method` lama dipetakan ke sini lewat `accountOf`. */
+export const ACCOUNTS = ['Kas Tunai', 'Rekening Bank', 'QRIS'] as const
+/** Untuk pergerakan yang akunnya tidak tercatat (data lama, atau cicilan transaksi Kredit). */
+export const UNRECORDED_ACCOUNT = 'Akun belum dicatat'
+
+/**
+ * Akun kas satu transaksi dari field `method`.
+ * Form penjualan/pembelian memakai Tunai/Transfer Bank/QRIS/Kredit, form kas memakai Kas Tunai/Rekening Bank/QRIS.
+ * Kredit tidak menyebut akun pembayarannya, jadi tidak ditebak.
+ */
+export const accountOf = (t: Transaction): string => {
+  const m = t.method?.trim().toLowerCase()
+  if (m === 'tunai' || m === 'kas tunai') return 'Kas Tunai'
+  if (m === 'transfer bank' || m === 'rekening bank') return 'Rekening Bank'
+  if (m === 'qris') return 'QRIS'
+  return UNRECORDED_ACCOUNT
+}
+
+export type CashGroup = 'operation' | 'capex' | 'financing'
+export const cashGroupLabels: Record<CashGroup, string> = { operation: 'Operasi', capex: 'Belanja aset', financing: 'Pendanaan' }
+export const cashGroupOf = (t: Transaction): CashGroup => (t.flow === 'capex' ? 'capex' : t.flow === 'financing' ? 'financing' : 'operation')
+
+const flowTotals = (list: Transaction[]) => {
+  const cashIn = sum(list.filter(isIn).map(paid)), cashOut = sum(list.filter(isOut).map(paid))
+  return { cashIn, cashOut, net: cashIn - cashOut }
+}
+
+/** Kunci drill-down Arus Kas: `group:<kelompok>` atau `account:<akun>`. */
+export type CashLine = `group:${CashGroup}` | `account:${string}`
+
+/** Pergerakan kas penyusun satu baris Arus Kas (drill-down). Transfer tidak termasuk karena tidak mengubah total kas. */
+export function cashLineMovements(movements: Transaction[], line: CashLine): Transaction[] {
+  const moving = movements.filter(t => isIn(t) || isOut(t))
+  if (line.startsWith('group:')) return moving.filter(t => cashGroupOf(t) === line.slice(6))
+  return moving.filter(t => accountOf(t) === line.slice(8))
+}
+
+/**
+ * Arus Kas rinci untuk laporan, dari pergerakan kas (basis kas, per tanggal pembayaran).
+ * - groups: operasi, belanja aset, pendanaan, masing-masing dengan periode lalu. Jumlah net = perubahan kas.
+ * - financing: rincian pendanaan (pinjaman, setoran modal, prive).
+ * - accounts: per akun kas (Kas Tunai, Rekening Bank, QRIS, lalu "Akun belum dicatat" bila ada).
+ *   Hanya arus pada periode; saldo per akun belum bisa dihitung karena saldo awal per akun tidak dicatat.
+ */
+export function cashFlowReport(current: Transaction[], previous: Transaction[], openingCash: number) {
+  const total = flowTotals(current), previousTotal = flowTotals(previous)
+  const groups = (Object.keys(cashGroupLabels) as CashGroup[]).map(key => ({
+    key, label: cashGroupLabels[key], ...flowTotals(current.filter(t => cashGroupOf(t) === key)),
+    previousNet: flowTotals(previous.filter(t => cashGroupOf(t) === key)).net,
+  }))
+  const financing = (['loan', 'equity', 'drawing'] as Funding[]).map(kind => ({ kind, ...flowTotals(current.filter(t => fundingKind(t) === kind)) })).filter(f => f.cashIn || f.cashOut)
+  const accountNames = [...ACCOUNTS, ...(current.some(t => (isIn(t) || isOut(t)) && accountOf(t) === UNRECORDED_ACCOUNT) ? [UNRECORDED_ACCOUNT] : [])]
+  const accounts = accountNames.map(account => ({ account, ...flowTotals(current.filter(t => accountOf(t) === account)) }))
+  const operating = groups[0].net, capexOut = groups[1].cashOut
+  return {
+    openingCash, closingCash: openingCash + total.net, ...total, previousNet: previousTotal.net,
+    previousIn: previousTotal.cashIn, previousOut: previousTotal.cashOut,
+    groups, financing, accounts, freeCashFlow: operating - capexOut,
+  }
+}
+
 // ---------- Piutang dan Utang (posisi per tanggal) ----------
 
 /** Total yang sudah dibayar sampai tanggal `asOf` (termasuk). */
@@ -220,6 +283,8 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const operatingCash = sum(periodMovements.filter(isOperation).map(cashEffect))
   const capex = sum(periodMovements.filter(t => t.flow === 'capex' && isOut(t)).map(paid))
   const fcf = operatingCash - capex
+  const previousMovements = movements.filter(t => t.date >= prevRange.start && t.date < start)
+  const cashFlow = cashFlowReport(periodMovements, previousMovements, priorCash)
 
   // Piutang dan utang: hari ini (Neraca, Kas Siap Pakai) dan per akhir periode (laporan Piutang/Utang)
   const receivables = openItemsAsOf(transactions, now, 'receivable')
@@ -257,7 +322,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
     sales, pnl, previousPnl, pnlChange, pnlReport, previous, prevRange, health,
     // nama lama, dipertahankan untuk layar yang sudah ada
     cogs: pnl.cogs, operations: pnl.operatingExpenses, net: pnl.netProfit, previousNet: previousPnl.netProfit,
-    cash, priorCash, operatingCash, capex, fcf,
+    cash, priorCash, operatingCash, capex, fcf, cashFlow,
     receivables, payables, receivablesAtEnd, payablesAtEnd, dueSoon, dueTotal, availableCash,
     low, stockValue,
     receivableTotal, payableTotal, fixedAssets, funding, totalAssets, liabilities, netAssets,

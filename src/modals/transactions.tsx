@@ -2,7 +2,7 @@ import { rupiah, today, type Funding, type Transaction } from '../data'
 import { Icon } from '../components/Icon'
 import { Badge, Btn, DangerZone, Field, Tile } from '../components/ui'
 import { Commerce } from '../forms/Commerce'
-import { isIn, paid, pnlLineTransactions, type PnlLine } from '../lib/finance'
+import { cashGroupLabels, cashLineMovements, isIn, paid, pnlLineTransactions, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
 import { TxList } from '../components/lists'
 import { monthLabel, periodPresets, units } from '../lib/format'
 import { averageCost, moveItem as move } from '../lib/stock'
@@ -23,6 +23,14 @@ export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, 
     {dueSoon.length > 0 && <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Lihat tagihan ({dueSoon.length})</summary>{dueSoon.map(t => <button type="button" className="record" key={t.id} onClick={() => open('transaction', t.id)}><span className="record-text"><strong>{t.title}</strong><small>{t.dueDate ? `Jatuh tempo ${monthLabel(t.dueDate, true)}` : 'Belum ada tanggal; disisihkan untuk berjaga-jaga'}</small></span><strong>{rupiah(t.amount - paid(t))}</strong><Icon name="chevron" size={16}/></button>)}</details>}
     <Field label="Atur cadangan operasional (Rp)"><input name="reserve" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" required defaultValue={reserve}/></Field>
   </>, (_, n) => { setReserve(n('reserve')); done('Cadangan operasional diperbarui.') }, 'Simpan Cadangan')]
+  if (kind === 'drill' && id && (id.startsWith('group:') || id.startsWith('account:'))) {
+    // Drill-down Arus Kas: pergerakan kas per tanggal bayar (cashLineMovements di finance.ts).
+    // Nominal yang ditampilkan = jumlah yang dibayar pada pergerakan itu, bukan total transaksi.
+    const list = cashLineMovements(finance.periodMovements, id as CashLine).map(t => ({ ...t, amount: paid(t) }))
+    const net = list.reduce((a, t) => a + (isIn(t) ? t.amount : -t.amount), 0)
+    const label = id.startsWith('group:') ? `Arus kas: ${cashGroupLabels[id.slice(6) as CashGroup]}` : `Akun: ${id.slice(8)}`
+    return [label, <><div className="detail-row"><span>{list.length} pergerakan kas</span><strong>{net > 0 ? '+' : ''}{rupiah(net)}</strong></div><TxList list={list} full empty="Tidak ada pergerakan kas pada periode ini."/></>]
+  }
   if (kind === 'drill' && id) {
     // Drill-down Laba Rugi: transaksi penyusun satu baris (pnlLineTransactions di finance.ts).
     const line = id as PnlLine

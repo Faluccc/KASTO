@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Transaction } from '../data.ts'
 import {
+  accountOf, cashFlowReport, cashLineMovements, UNRECORDED_ACCOUNT,
   cashMovements, compareValues, computeFinance, expensesByCategory, fixedAssetsAsOf, fundingAsOf, healthSentence, marginPct, openItemsAsOf, outstandingAsOf,
   paidAsOf, periodChange, pnlLineTransactions, previousPeriod, profitAndLoss, profitAndLossReport, UNCATEGORIZED,
 } from './finance.ts'
@@ -239,5 +240,57 @@ describe('Kalimat Kesehatan Bisnis', () => {
   })
   it('menambahkan peringatan bila kas siap pakai kurang', () => {
     assert.match(healthSentence(300_000, 200_000, -1, 1_000_000), /Kas siap pakai sedang kurang/)
+  })
+})
+describe('Laporan Arus Kas (Fase 4 butir 2)', () => {
+  const cf = f.cashFlow
+  it('kas masuk, keluar, dan saldo akhir periode cocok dengan saldo kas', () => {
+    assert.equal(cf.openingCash, 1_200_000)
+    assert.equal(cf.cashIn, 3_400_000)
+    assert.equal(cf.cashOut, 2_400_000)
+    assert.equal(cf.closingCash, 2_200_000)
+    assert.equal(cf.closingCash, f.cash)
+  })
+  it('per kelompok: operasi, belanja aset, pendanaan; jumlahnya = perubahan kas', () => {
+    assert.deepEqual(cf.groups.map(g => [g.key, g.net]), [['operation', 500_000], ['capex', -1_500_000], ['financing', 2_000_000]])
+    assert.equal(cf.groups.reduce((a, g) => a + g.net, 0), cf.net)
+    assert.equal(cf.groups[0].previousNet, 200_000)
+    assert.equal(cf.previousNet, 200_000)
+  })
+  it('arus kas bebas = operasi − belanja aset, sama dengan fcf lama', () => {
+    assert.equal(cf.freeCashFlow, -1_000_000)
+    assert.equal(cf.freeCashFlow, f.fcf)
+  })
+  it('rincian pendanaan per jenis', () => {
+    assert.deepEqual(cf.financing.map(x => [x.kind, x.net]), [['loan', 2_000_000]])
+  })
+  it('akun dari field method: nama lama dan baru dipetakan, Kredit tidak ditebak', () => {
+    const t = (method?: string) => ({ id: 'x', type: 'Pemasukan', title: 'x', amount: 1, date: '2026-06-01', method }) as Transaction
+    assert.equal(accountOf(t('Tunai')), 'Kas Tunai')
+    assert.equal(accountOf(t('Kas Tunai')), 'Kas Tunai')
+    assert.equal(accountOf(t('Transfer Bank')), 'Rekening Bank')
+    assert.equal(accountOf(t('Rekening Bank')), 'Rekening Bank')
+    assert.equal(accountOf(t('QRIS')), 'QRIS')
+    assert.equal(accountOf(t('Kredit')), UNRECORDED_ACCOUNT)
+    assert.equal(accountOf(t()), UNRECORDED_ACCOUNT)
+  })
+  it('per akun: jumlah semua akun = perubahan kas, transfer tidak dihitung', () => {
+    const mv = (id: string, type: string, amount: number, method?: string): Transaction => ({ id, type, title: id, amount, date: '2026-06-02', method })
+    const list = [mv('a', 'Penjualan', 500, 'QRIS'), mv('b', 'Pengeluaran', 200, 'Kas Tunai'), mv('c', 'Pembelian', 100, 'Transfer Bank'), mv('d', 'Pemasukan', 50), mv('e', 'Transfer', 999, 'QRIS')]
+    const r = cashFlowReport(list, [], 0)
+    assert.deepEqual(r.accounts.map(a => [a.account, a.net]), [['Kas Tunai', -200], ['Rekening Bank', -100], ['QRIS', 500], [UNRECORDED_ACCOUNT, 50]])
+    assert.equal(r.accounts.reduce((a, x) => a + x.net, 0), r.net)
+    assert.deepEqual(cashLineMovements(list, 'account:QRIS').map(t => t.id), ['a'])
+  })
+  it('"Akun belum dicatat" hanya muncul bila ada pergerakannya', () => {
+    const r = cashFlowReport([{ id: 'a', type: 'Penjualan', title: 'a', amount: 10, date: '2026-06-02', method: 'QRIS' }], [], 0)
+    assert.deepEqual(r.accounts.map(a => a.account), ['Kas Tunai', 'Rekening Bank', 'QRIS'])
+  })
+  it('drill-down per kelompok menjumlah ke kelompok itu', () => {
+    for (const g of cf.groups) {
+      const list = cashLineMovements(f.periodMovements, `group:${g.key}`)
+      const net = list.reduce((a, t) => a + (['Penjualan', 'Pemasukan'].includes(t.type) ? 1 : -1) * (t.paid ?? t.amount), 0)
+      assert.equal(net, g.net)
+    }
   })
 })
