@@ -1,0 +1,28 @@
+import { rupiah, today } from '../data'
+import { Btn, Field, Tile } from '../components/ui'
+import { ProductionForm } from '../forms/ProductionForm'
+import { RecipeForm } from '../forms/RecipeForm'
+import { sum, units } from '../lib/format'
+import { averageCost, moveItem as move } from '../lib/stock'
+import type { ModalBuilder } from './helpers'
+
+/** Resep, rencana produksi, catat hasil, detail produksi dan rincian HPP. */
+export const productionModals: ModalBuilder = (app, { kind, id }, { form, row }) => {
+  const { items, recipes, orders, go, open, done, setModal, setError, setNotice, setItems, setRecipes, setOrders } = app
+  const order = orders.find(o => o.id === id)
+  if (kind === 'recipe') return [id ? 'Edit Resep' : 'Buat Resep', <RecipeForm initial={recipes.find(r => r.id === id)} items={items} cancel={() => setModal(null)} save={r => { setRecipes(prev => id ? prev.map(a => a.id === id ? r : a) : [...prev,r]); done('Resep berhasil disimpan.') }}/>]
+  if (kind === 'production') return ['Buat Produksi Baru', <ProductionForm items={items} recipes={recipes} cancel={() => setModal(null)} save={o => { const next = { ...o, id: `PRD-${Date.now()}`, date: today(), status: 'Direncanakan' as const }; setOrders(prev => [next, ...prev]); go('Produksi'); setNotice('Rencana produksi berhasil dibuat.') }}/>]
+  if (order && ['order','execute','hpp'].includes(kind)) {
+    const product = items.find(i => i.id === order.product)
+    if (kind === 'execute') return ['Catat Hasil Produksi', form(<><p className="subtitle">Target: {order.target} {product?.unit} · {product?.name}</p>{order.materials.map(m => { const raw = items.find(i => i.id === m.item); return <Field key={m.item} label={`Pemakaian ${raw?.name} (${raw?.unit})`}><input required type="number" min="0" max={raw?.qty ?? 0} step="any" name={m.item} defaultValue={m.qty}/></Field> })}<div className="form-grid">{[['good','Unit bagus'],['defect','Unit cacat'],['waste','Unit terbuang'],['labor','Tenaga kerja (Rp)'],['overhead','Biaya tambahan (Rp)']].map(([key,label]) => <Field key={key} label={label}><input name={key} type="number" min="0" step="1" required defaultValue={key === 'good' ? order.target : 0}/></Field>)}</div></>, (_,n) => {
+      const materials = order.materials.map(m => ({ ...m, qty: n(m.item) }))
+      if (materials.some(m => m.qty > (items.find(i => i.id === m.item)?.qty || 0))) return setError('Stok bahan tidak cukup untuk pemakaian ini.')
+      const materialCost = sum(materials.map(m => m.qty * (items.find(i => i.id === m.item)?.cost || 0)))
+      const total = materialCost + n('labor') + n('overhead'), good = n('good')
+      setItems(prev => prev.map(i => { const m = materials.find(a => a.item === i.id); return m ? move(i,-m.qty,order.id) : i.id === order.product && good ? move(i,good,order.id,today(),averageCost(i, good, total)) : i }))
+      setOrders(prev => prev.map(o => o.id === id ? { ...o, date: today(), status:'Selesai', materials, materialCost, total, good, defect: n('defect'), waste: n('waste'), labor: n('labor'), overhead: n('overhead') } : o)); open('order', id); setNotice('Produksi selesai. Stok dan HPP sudah diperbarui.')
+    }, 'Selesaikan Produksi')]
+    return [kind === 'hpp' ? 'Rincian HPP' : 'Detail Produksi', <><div className="flex items-center gap-3 pb-2"><Tile name="factory" tone="mint"/><div><strong>{product?.name}</strong><p className="subtitle">{order.id}</p></div></div>{row('Status', order.status)}{row('Target produksi', order.target)}{order.status === 'Selesai' && <>{row('Unit bagus', order.good)}{row('Unit cacat', order.defect)}{row('Unit terbuang', order.waste)}{row('Output aktual', (order.good || 0) + (order.defect || 0) + (order.waste || 0))}{row('Biaya bahan baku', rupiah(order.materialCost || 0))}{row('Tenaga kerja langsung', rupiah(order.labor || 0))}{row('Overhead produksi', rupiah(order.overhead || 0))}{row('Total biaya produksi', rupiah(order.total || 0))}{row('Biaya per unit bagus', order.good ? rupiah((order.total || 0) / order.good) : '—')}</>}<h3 className="mt-5 font-bold">Pemakaian Bahan</h3>{order.materials.map(m => { const raw = items.find(i => i.id === m.item); return <div key={m.item}>{row(raw?.name || m.item, `${units(m.qty)} ${raw?.unit || ''}`)}</div> })}<div className="flex flex-wrap gap-2 pt-4">{order.status === 'Direncanakan' && <Btn onClick={() => { setOrders(prev => prev.map(o => o.id === id ? { ...o, status:'Berjalan' } : o)); setNotice('Produksi dimulai.') }}>Mulai Produksi</Btn>}{order.status === 'Berjalan' && <Btn onClick={() => open('execute',id)}>Catat Hasil</Btn>}{order.status === 'Selesai' && kind !== 'hpp' && <Btn onClick={() => open('hpp',id)}>Lihat HPP</Btn>}<Btn secondary onClick={() => go('Produksi')}>Riwayat Produksi</Btn></div></>]
+  }
+  return null
+}

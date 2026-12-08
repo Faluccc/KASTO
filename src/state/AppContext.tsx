@@ -1,0 +1,76 @@
+import { createContext, useContext, useEffect, useState, type FormEvent } from 'react'
+import { initialItems, initialTransactions, today, type Order, type Recipe } from '../data'
+import { computeFinance } from '../lib/finance'
+import { monthLabel, subDate } from '../lib/format'
+
+export type Modal = { kind: string; id?: string }
+export type FormReader = (v: (key: string) => string, n: (key: string) => number) => void
+
+/** Semua state aplikasi, aksi navigasi, dan angka keuangan turunan. Dipakai sekali di App. */
+export function useKastoState() {
+  const [page, setPage] = useState('Beranda')
+  const [items, setItems] = useState(initialItems)
+  const [transactions, setTransactions] = useState(initialTransactions)
+  const [business, setBusiness] = useState({ name: '21 Snack Batam', category: 'Makanan & Minuman', type: 'Hybrid', address: 'Batam, Kepulauan Riau', phone: '081234567321' })
+  const [owner, setOwner] = useState('Rizky Pratama')
+  const [opening, setOpening] = useState(11015000)
+  const [reserve, setReserve] = useState(2500000)
+  const [modal, setModal] = useState<Modal | null>(null)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('Semua')
+  const [customerFilter, setCustomerFilter] = useState('')
+  const [channelFilter, setChannelFilter] = useState('Semua')
+  const [productFilter, setProductFilter] = useState('Semua')
+  const [start, setStart] = useState(subDate(29))
+  const [end, setEnd] = useState(today())
+  const [recipes, setRecipes] = useState<Recipe[]>([{ id: 'R01', name: 'Resep Keripik Pisang Original', product: 'P01', ingredients: [{ item: 'B01', qty: .15 }, { item: 'B02', qty: .04 }, { item: 'B03', qty: .015 }] }])
+  const [orders, setOrders] = useState<Order[]>([])
+  const [partners, setPartners] = useState([{ name: 'UD Sumber Pangan', type: 'Supplier' }, { name: 'Toko Oleh-Oleh Batam', type: 'Reseller' }])
+  const [online, setOnline] = useState(navigator.onLine)
+  const [prefs, setPrefs] = useState({ units: 'pcs, kg, liter', categories: 'Penjualan, Bahan baku, Operasional' })
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update) }
+  }, [])
+  useEffect(() => { if (notice) { const timer = window.setTimeout(() => setNotice(''), 4200); return () => clearTimeout(timer) } }, [notice])
+
+  /** Pindah halaman dan reset pencarian/filter. */
+  const go = (target: string, category = 'Semua') => { setPage(target); setQuery(''); setFilter(category); setCustomerFilter(''); setProductFilter('Semua'); setChannelFilter('Semua'); setModal(null); window.scrollTo(0, 0) }
+  /** Buka modal/sheet. */
+  const open = (kind: string, id?: string) => { setError(''); setModal({ kind, id }) }
+  /** Tutup modal dan tampilkan toast. */
+  const done = (text: string) => { setModal(null); setError(''); setNotice(text) }
+  const onForm = (e: FormEvent<HTMLFormElement>, fn: FormReader) => {
+    e.preventDefault()
+    setError('')
+    const data = new FormData(e.currentTarget)
+    const v = (key: string) => String(data.get(key) ?? '').trim()
+    fn(v, key => Number(v(key)))
+  }
+
+  const finance = computeFinance({ transactions, items, opening, reserve, start, end })
+  const greeting = new Date().getHours() < 11 ? 'Selamat pagi' : new Date().getHours() < 15 ? 'Selamat siang' : new Date().getHours() < 19 ? 'Selamat sore' : 'Selamat malam'
+  const matching = (text: string) => text.toLocaleLowerCase('id').includes(query.trim().toLocaleLowerCase('id'))
+  const periodText = `${monthLabel(start)} – ${monthLabel(end, true)}`
+
+  return {
+    page, items, setItems, transactions, setTransactions, business, setBusiness, owner, setOwner, opening, setOpening, reserve, setReserve,
+    modal, setModal, notice, setNotice, error, setError, query, setQuery, filter, setFilter, customerFilter, setCustomerFilter,
+    channelFilter, setChannelFilter, productFilter, setProductFilter, start, setStart, end, setEnd, recipes, setRecipes,
+    orders, setOrders, partners, setPartners, online, setOnline, prefs, setPrefs,
+    go, open, done, onForm, finance, greeting, matching, periodText,
+  }
+}
+export type AppState = ReturnType<typeof useKastoState>
+
+export const AppContext = createContext<AppState | null>(null)
+
+export function useApp() {
+  const app = useContext(AppContext)
+  if (!app) throw new Error('useApp harus dipakai di dalam AppContext')
+  return app
+}

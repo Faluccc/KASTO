@@ -1,0 +1,44 @@
+import { rupiah, today, type Transaction } from '../data'
+import { Icon } from '../components/Icon'
+import { Badge, Btn, Field, Tile } from '../components/ui'
+import { Commerce } from '../forms/Commerce'
+import { isIn, paid } from '../lib/finance'
+import { monthLabel, units } from '../lib/format'
+import { averageCost, moveItem as move } from '../lib/stock'
+import { quick, txIcon } from '../navigation'
+import type { ModalBuilder } from './helpers'
+
+/** Kas Siap Pakai, periode, pilihan tambah transaksi, form kas, penjualan/pembelian, detail transaksi. */
+export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, dateField }) => {
+  const { finance, items, transactions, business, prefs, reserve, start, end, open, done, setModal, setError, setNotice, setReserve, setStart, setEnd, setItems, setTransactions, partners } = app
+  const { cash, dueTotal, availableCash, dueSoon } = finance
+  const transaction = transactions.find(t => t.id === id)
+  if (kind === 'available-cash') return ['Kas Siap Pakai', form(<>
+    <p className="subtitle">Estimasi hari ini setelah menyisihkan cadangan dan tagihan yang perlu dibayar dalam 30 hari ke depan, termasuk yang sudah lewat jatuh tempo.</p>
+    <div>{row('Saldo kas saat ini', rupiah(cash))}{row('Tagihan yang disisihkan', rupiah(dueTotal))}{row('Cadangan saat ini', rupiah(reserve))}{row('Kas siap pakai', rupiah(Math.max(0, availableCash)))}{availableCash < 0 && row('Kekurangan kas', rupiah(-availableCash))}</div>
+    {dueSoon.length > 0 && <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Lihat tagihan ({dueSoon.length})</summary>{dueSoon.map(t => <button type="button" className="record" key={t.id} onClick={() => open('transaction', t.id)}><span className="record-text"><strong>{t.title}</strong><small>{t.dueDate ? `Jatuh tempo ${monthLabel(t.dueDate, true)}` : 'Belum ada tanggal; disisihkan untuk berjaga-jaga'}</small></span><strong>{rupiah(t.amount - paid(t))}</strong><Icon name="chevron" size={16}/></button>)}</details>}
+    <Field label="Atur cadangan operasional (Rp)"><input name="reserve" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" required defaultValue={reserve}/></Field>
+  </>, (_, n) => { setReserve(n('reserve')); done('Cadangan operasional diperbarui.') }, 'Simpan Cadangan')]
+  if (kind === 'period') return ['Pilih Periode', form(<div className="form-grid"><Field label="Tanggal mulai"><input required name="start" type="date" defaultValue={start}/></Field><Field label="Tanggal akhir"><input required name="end" type="date" defaultValue={end}/></Field></div>, v => { if (v('start') > v('end')) return setError('Tanggal akhir harus sama dengan atau setelah tanggal mulai.'); setStart(v('start')); setEnd(v('end')); done('Periode diperbarui.') }, 'Terapkan')]
+  if (kind === 'add') return ['Tambah Transaksi', [['Catat Transaksi Kas','wallet','cash'], ...quick.slice(0, 3).map(([label, icon, , action]) => [label, icon, action])].map(([label, icon, action]) => <button className="record" key={action} onClick={() => open(action)}><Tile name={icon} tone="violet"/><span className="record-text"><strong>{label}</strong></span><Icon name="chevron" size={16}/></button>)]
+  if (kind === 'cash' || kind === 'expense') return [kind === 'expense' ? 'Catat Pengeluaran' : 'Catat Transaksi Kas', form(<><div className="form-grid"><Field label="Jenis transaksi"><select name="type" defaultValue={kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'}>{['Pemasukan','Pengeluaran','Transfer'].map(x => <option key={x}>{x}</option>)}</select></Field><Field label="Nominal (Rp)"><input name="amount" type="number" min="1" step="1" required placeholder="0"/></Field></div><div className="form-grid"><Field label="Kategori"><input name="category" list="categories" placeholder="Contoh: Operasional" required/><datalist id="categories">{prefs.categories.split(',').map(x => <option key={x}>{x.trim()}</option>)}</datalist></Field><Field label="Akun"><select name="method"><option>Kas Tunai</option><option>Rekening Bank</option><option>QRIS</option></select></Field></div><Field label="Kelompok arus kas"><select name="flow"><option value="operation">Operasional</option><option value="capex">Belanja aset (mesin atau peralatan)</option><option value="financing">Pendanaan (modal atau pinjaman)</option></select></Field>{dateField}<Field label="Keterangan"><textarea name="title" required placeholder="Contoh: Bayar listrik toko"/></Field></>, (v,n) => {
+    const type = v('type')
+    const flow = v('flow') === 'capex' ? 'capex' : v('flow') === 'financing' ? 'financing' : 'operation'
+    if (flow === 'capex' && type !== 'Pengeluaran') return setError('Pilih Pengeluaran untuk mencatat belanja aset.')
+    const entry: Transaction = { id: `TRX-${Date.now()}`, title: v('title'), type, flow, amount: n('amount'), date: v('date'), method: v('method'), category: v('category') }
+    setTransactions(prev => [entry, ...prev]); done('Transaksi berhasil dicatat.')
+  })]
+  if (['sale','purchase','pos'].includes(kind)) return [kind === 'purchase' ? 'Tambah Pembelian' : kind === 'pos' ? 'Kasir / POS' : 'Tambah Penjualan', <Commerce key={kind} kind={kind} items={items} partners={partners} cancel={() => setModal(null)} save={entry => {
+    const purchase = kind === 'purchase'
+    const newId = `${purchase ? 'PBL' : 'PJL'}-${Date.now()}`
+    setItems(prev => prev.map(i => { const l = entry.lines?.find(a => a.item === i.id); return !l ? i : move(i, l.qty * (purchase ? 1 : -1), newId, entry.date, purchase ? averageCost(i, l.qty, l.qty * l.price) : i.cost) }))
+    setTransactions(prev => [{ ...entry, id: newId }, ...prev]); open('transaction', newId); setNotice(purchase ? 'Pembelian tersimpan dan stok diperbarui.' : 'Penjualan berhasil dicatat.')
+  }}/>]
+  if (['transaction','receipt','payment','correction'].includes(kind) && transaction) {
+    const t = transaction
+    if (kind === 'payment') return ['Catat Pembayaran', form(<><p className="subtitle">Sisa tagihan: {rupiah(t.amount - paid(t))}</p><Field label="Nominal pembayaran (Rp)"><input name="amount" type="number" min="1" max={t.amount - paid(t)} defaultValue={t.amount - paid(t)} required/></Field><Field label="Tanggal pembayaran"><input name="date" type="date" min={t.date} max={today()} required defaultValue={today()}/></Field></>, (v,n) => { setTransactions(prev => prev.map(x => x.id === t.id ? { ...x, paid: paid(x) + n('amount'), payments: [...(x.payments ?? []), { date: v('date'), amount: n('amount') }] } : x)); open('transaction', id); setNotice('Pembayaran berhasil dicatat.') })]
+    if (kind === 'correction') return ['Batalkan Penjualan?', form(<p>Stok akan dikembalikan dan transaksi ini akan dihapus dari laporan. Pastikan pembayaran sudah dikembalikan jika diperlukan.</p>, () => { setItems(prev => prev.map(i => { const line = t.lines?.find(l => l.item === i.id) || (t.item === i.id ? { qty: t.qty || 0 } : undefined); return line ? move(i,line.qty,`Koreksi ${t.id}`) : i })); setTransactions(prev => prev.filter(x => x.id !== t.id)); done('Penjualan dibatalkan.') }, 'Batalkan Penjualan')]
+    return [kind === 'receipt' ? 'Struk Penjualan' : 'Detail Transaksi', <><div className="flex items-center gap-3 pb-3"><Tile name={txIcon[t.type]} tone={isIn(t) ? 'mint' : 'rose'}/><div><strong>{kind === 'receipt' ? business.name : t.title}</strong><p className="subtitle">{t.id}</p></div></div>{row('Jenis transaksi', t.type)}{row('Tanggal', monthLabel(t.date,true))}{t.party && row(t.type === 'Pembelian' ? 'Supplier' : 'Pelanggan', t.party)}{t.category && row('Kategori', t.category)}{t.lines?.map(l => <div key={l.item}>{row(`${items.find(i => i.id === l.item)?.name || l.item} × ${units(l.qty)}`, rupiah(l.price * l.qty))}</div>)}{row('Total', rupiah(t.amount))}{row('Terbayar', rupiah(paid(t)))}{row('Sisa tagihan', rupiah(t.amount - paid(t)))}{row('Metode', t.method || 'Tunai')}{row('Status', <Badge tone={paid(t) < t.amount ? 'amber' : 'mint'}>{paid(t) < t.amount ? 'Belum lunas' : 'Lunas'}</Badge>)}<div className="flex flex-wrap gap-2 pt-4">{kind === 'receipt' ? <Btn secondary onClick={() => open('transaction', id)}>Kembali ke Detail</Btn> : <>{t.type === 'Penjualan' && <Btn secondary onClick={() => open('receipt', id)}>Lihat Struk</Btn>}{paid(t) < t.amount && <Btn onClick={() => open('payment', id)}>Catat Pembayaran</Btn>}{t.type === 'Penjualan' && <Btn secondary onClick={() => open('correction', id)}>Koreksi Penjualan</Btn>}</>}</div></>]
+  }
+  return null
+}

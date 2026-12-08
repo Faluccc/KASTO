@@ -1,0 +1,11 @@
+import { rupiah } from '../data'
+import { Icon } from '../components/Icon'
+import { PageHead, Stats } from '../components/lists'
+import { Badge, Btn, Empty, Tile } from '../components/ui'
+import { monthLabel, sum } from '../lib/format'
+import { useApp } from '../state/AppContext'
+
+export function Produksi() {
+  const { orders, recipes, items, open, filter, setFilter } = useApp()
+  return <><PageHead title="Produksi" text="Rencanakan produksi dan catat hasil setiap batch." action={<Btn icon="plus" onClick={() => open('production')}>Buat Produksi Baru</Btn>}/><Stats entries={[['Direncanakan', String(orders.filter(o => o.status === 'Direncanakan').length)], ['Sedang berjalan', String(orders.filter(o => o.status === 'Berjalan').length)], ['Selesai', String(orders.filter(o => o.status === 'Selesai').length)]]}/><div className="module-grid"><section className="panel padded"><div className="section-title"><h2>Riwayat Produksi</h2><select aria-label="Status produksi" value={filter} onChange={e => setFilter(e.target.value)}>{['Semua', 'Direncanakan', 'Berjalan', 'Selesai'].map(s => <option key={s}>{s}</option>)}</select></div>{!orders.filter(o => filter === 'Semua' || o.status === filter).length ? <Empty title="Belum ada aktivitas produksi." text="Buat produksi baru untuk mencatat hasil dan biayanya."/> : orders.filter(o => filter === 'Semua' || o.status === filter).map(o => <button key={o.id} className="record" onClick={() => open('order', o.id)}><Tile name="factory" tone="mint"/><span className="record-text"><strong>{items.find(i => i.id === o.product)?.name}</strong><small>{o.id} · {monthLabel(o.date)} · Target {o.target}</small></span><Badge tone={o.status === 'Selesai' ? 'mint' : 'blue'}>{o.status}</Badge></button>)}</section><section className="panel padded"><div className="section-title"><h2>Resep Produksi</h2><Btn secondary icon="plus" onClick={() => open('recipe')}>Resep</Btn></div>{recipes.map(r => <button className="record" key={r.id} onClick={() => open('recipe', r.id)}><Tile name="receipt" tone="violet"/><span className="record-text"><strong>{r.name}</strong><small>{r.ingredients.length} bahan · {rupiah(sum(r.ingredients.map(a => a.qty * (items.find(i => i.id === a.item)?.cost || 0))))} / unit</small></span><Icon name="chevron" size={17}/></button>)}</section></div></>
+}
