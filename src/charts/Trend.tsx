@@ -29,7 +29,7 @@ export function Trend({ list, start, end }: { list: Transaction[]; start: string
     return `C${mid},${py} ${mid},${y} ${x},${y}`
   }).join(' ')
   const line = points(series === 'Laba' ? 'profit' : series === 'Pengeluaran' ? 'expense' : 'income')
-  const mainColor = series === 'Pengeluaran' ? '#11a69b' : '#5444e8'
+  const mainColor = series === 'Pengeluaran' ? 'var(--color-chart-2)' : 'var(--color-chart-1)'
   return <section className="panel chart-panel">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>Performa Keuangan</h2><p className="subtitle">Pantau arus kas bisnis kamu.</p></div><select className="compact-select" aria-label="Tren keuangan" value={series} onChange={e => { setSeries(e.target.value); setActive(null) }}>{['Semua', 'Pemasukan', 'Pengeluaran', 'Laba'].map(v => <option key={v}>{v}</option>)}</select></div>
     <div className="chart-frame">
@@ -38,9 +38,9 @@ export function Trend({ list, start, end }: { list: Transaction[]; start: string
         <div className="plot">
           <svg viewBox="0 0 550 138" preserveAspectRatio="none" aria-label="Grafik tren keuangan" role="img">
             <defs><linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stopColor={mainColor} stopOpacity=".16"/><stop offset="1" stopColor={mainColor} stopOpacity=".015"/></linearGradient></defs>
-            {[8, 38.5, 69, 99.5, 130].map(y => <path key={y} d={`M0 ${y}H550`} stroke="#e8eaf3" strokeDasharray="4 4" vectorEffect="non-scaling-stroke"/>)}
+            {[8, 38.5, 69, 99.5, 130].map(y => <path key={y} d={`M0 ${y}H550`} stroke="var(--color-line)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke"/>)}
             {line.length > 1 && <path d={`${path(line)} L${line.at(-1)?.[0]},130 L${line[0][0]},130 Z`} fill="url(#trend-fill)"/>}
-            {series === 'Semua' && <path d={path(points('expense'))} fill="none" stroke="#11a69b" strokeWidth="2" vectorEffect="non-scaling-stroke"/>}
+            {series === 'Semua' && <path d={path(points('expense'))} fill="none" stroke="var(--color-chart-2)" strokeWidth="2" vectorEffect="non-scaling-stroke"/>}
             <path d={path(line)} fill="none" stroke={mainColor} strokeWidth="2.5" vectorEffect="non-scaling-stroke"/>
             {line.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={active === i ? 4 : 2.6} fill="white" stroke={mainColor} strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>)}
           </svg>

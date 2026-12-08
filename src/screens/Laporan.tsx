@@ -10,7 +10,7 @@ export function Laporan() {
   const { go } = useApp()
   return <><PageHead title="Laporan Keuangan" text="Lihat semua laporan dalam satu halaman, atau buka laporan yang ingin kamu fokuskan." action={<PeriodButton/>}/>
     <details className="panel mb-5 px-3">
-      <summary className="cursor-pointer rounded-lg py-3 font-semibold text-[#4937cb]">Pilih satu laporan</summary>
+      <summary className="cursor-pointer rounded-lg py-3 font-semibold text-primary-text">Pilih satu laporan</summary>
       <div className="report-grid pb-3">{reportNames.map((name, i) => <button key={name} className="panel report-tile" onClick={() => go(name)}><Tile name={reportIcons[i]} tone={i % 2 ? 'mint' : 'violet'}/><strong>{name.replace('Laporan ', '')}</strong></button>)}</div>
     </details>
     <div className="grid gap-6">{reportNames.map((name, i) => <section key={name} aria-labelledby={`report-${i}`}>
