@@ -42,7 +42,7 @@ export function Trend({ list, start, end }: { list: Transaction[]; start: string
             {line.length > 1 && <path d={`${path(line)} L${line.at(-1)?.[0]},130 L${line[0][0]},130 Z`} fill="url(#trend-fill)"/>}
             {series === 'Semua' && <path d={path(points('expense'))} fill="none" stroke="var(--color-chart-2)" strokeWidth="2" vectorEffect="non-scaling-stroke"/>}
             <path d={path(line)} fill="none" stroke={mainColor} strokeWidth="2.5" vectorEffect="non-scaling-stroke"/>
-            {line.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={active === i ? 4 : 2.6} fill="white" stroke={mainColor} strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>)}
+            {line.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={active === i ? 4 : 2.6} fill="var(--color-surface)" stroke={mainColor} strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>)}
           </svg>
           {active !== null && buckets[active] && <div className="chart-tooltip">{monthLabel(buckets[active].first)} · {rupiah(series === 'Laba' ? buckets[active].profit : series === 'Pengeluaran' ? buckets[active].expense : buckets[active].income)}</div>}
         </div>

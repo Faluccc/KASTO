@@ -1,0 +1,25 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { compactRupiah } from './format.ts'
+
+test('compactRupiah: juta dengan satu desimal, koma Indonesia', () => {
+  assert.equal(compactRupiah(3_800_000), 'Rp 3,8 jt')
+  assert.equal(compactRupiah(19_725_000), 'Rp 19,7 jt')
+  assert.equal(compactRupiah(2_000_000), 'Rp 2 jt')
+})
+
+test('compactRupiah: ribu, miliar, dan di bawah seribu', () => {
+  assert.equal(compactRupiah(950_000), 'Rp 950 rb')
+  assert.equal(compactRupiah(1_250_000_000), 'Rp 1,3 M')
+  assert.equal(compactRupiah(750), 'Rp 750')
+  assert.equal(compactRupiah(0), 'Rp 0')
+})
+
+test('compactRupiah: pembulatan di batas satuan tidak menghasilkan 1.000 rb', () => {
+  assert.equal(compactRupiah(999_950), 'Rp 1 jt')
+  assert.equal(compactRupiah(999_960_000), 'Rp 1 M')
+})
+
+test('compactRupiah: nilai negatif memakai tanda minus', () => {
+  assert.equal(compactRupiah(-1_200_000), '−Rp 1,2 jt')
+})

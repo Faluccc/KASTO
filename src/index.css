@@ -125,7 +125,9 @@
   }
   .page-head { @apply mb-5 grid gap-3; }
   .page-head > .btn { @apply justify-self-start; }
-  .dashboard-head > .btn { @apply w-full; }
+  .home-head { @apply flex flex-wrap items-end justify-between gap-x-3 gap-y-2; }
+  .home-head h1 { @apply text-section; }
+  .home-head .subtitle { @apply mt-0.5; }
   .section-back { @apply mb-1; }
   .eyebrow { @apply mb-1.5 flex items-center gap-2 text-label font-bold tracking-[.13em] text-primary-text; }
   .eyebrow span { @apply size-1.5 rounded-full bg-primary; }
@@ -146,7 +148,20 @@
   .period-note { @apply flex min-h-11 items-center gap-1.5 rounded-md text-left text-body font-medium text-muted hover:text-primary-text; }
   .metrics { @apply grid grid-cols-3 gap-2; }
   .metric, .cash-card { @apply relative flex min-w-0 flex-col items-start gap-0.5 rounded-xl; }
-  .metric { @apply px-2.5 py-3; }
+  .metric { @apply px-2.5 py-3 text-left hover:border-primary-border; }
+  .available { @apply col-span-full grid gap-1 px-3 py-2.5 text-left hover:border-primary-border; }
+  .available-top { @apply flex min-h-11 items-center gap-2; }
+  .available-top .icon-tile { @apply size-9; }
+  .formula { @apply flex items-center gap-1 text-caption text-muted; }
+  .attention { @apply mt-4 px-3 pt-3; }
+  .attention .record { @apply min-h-14; }
+  .fab {
+    @apply fixed z-20 inline-flex min-h-14 items-center gap-2 rounded-full bg-primary px-5 text-body font-bold text-on-primary shadow-lg hover:bg-primary-hover active:bg-primary-active;
+    right: max(var(--gutter), calc((100vw - var(--app-width)) / 2 + var(--gutter)));
+    bottom: calc(var(--nav-height) + var(--safe-bottom) + 12px);
+  }
+  .has-fab .main-content { padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 88px); }
+  .has-fab .toast { bottom: calc(var(--nav-height) + var(--safe-bottom) + 80px); }
   .metric .icon-tile { @apply size-8; }
   .metric .icon-tile svg { @apply size-4; }
   .metric > p, .cash-card > p { @apply mt-1.5 text-body font-medium; }
@@ -171,14 +186,7 @@
   .record-grid { @apply grid grid-cols-2 gap-2; }
   .record-choice { @apply flex min-h-16 min-w-0 items-center gap-2.5 rounded-xl border border-line bg-surface px-3 text-left hover:border-primary-border hover:bg-primary-subtle; }
   .record-choice strong { @apply text-body font-semibold; }
-  .quick-section { @apply my-5; }
-  .quick-grid { @apply grid grid-cols-2 gap-2; }
-  .quick-button { @apply flex min-h-[60px] min-w-0 items-center gap-2 rounded-xl border border-line bg-surface px-2.5 text-left hover:border-primary-border hover:bg-primary-subtle; }
-  .quick-button strong { @apply flex-1 text-body leading-snug font-semibold; }
-  .quick-button > svg { @apply hidden; }
-  .quick-button .icon-tile { @apply size-9; }
-  .insights { @apply grid grid-cols-1 gap-3; }
-  .chart-panel, .stock-panel { @apply p-3.5; }
+  .chart-panel { @apply mt-4 p-3.5; }
   .compact-select { @apply max-w-full pr-2 font-medium; }
   .chart-frame { @apply mt-4 flex gap-2; }
   .chart-axis { @apply flex w-10 shrink-0 flex-col justify-between py-[1px] text-right text-label leading-none text-muted; height: 162px; }
@@ -194,14 +202,8 @@
   .legend span { @apply flex items-center gap-2; }
   .legend i { @apply size-2 rounded-full bg-chart-1; }
   .legend .teal-dot { @apply bg-chart-2; }
-  .stock-alert { @apply mt-3 flex min-h-11 w-full items-center gap-2 rounded-lg bg-warning-soft px-3 text-left text-warning hover:bg-warning-soft-hover; }
-  .stock-alert strong { @apply flex-1 font-semibold; }
-  .stock-rows { @apply mt-1; }
-  .stock-rows button { @apply flex min-h-[51px] w-full items-center gap-2.5 border-b border-line text-left hover:bg-primary-subtle; }
-  .stock-rows button > span:last-child { @apply shrink-0 text-body font-bold; }
-  .stock-icon { @apply grid size-8 shrink-0 place-items-center rounded-lg; }
+
   .text-link { @apply inline-flex min-h-11 items-center gap-1.5 rounded text-left text-body font-semibold text-primary-text hover:underline; }
-  .stock-panel .text-link { @apply mt-1; }
   .activity { @apply mt-4; }
   .record-list { @apply px-3; }
   .record { @apply flex min-h-[66px] w-full min-w-0 items-center gap-2 border-b border-line py-2.5 text-left last:border-b-0; }
@@ -287,8 +289,6 @@
   .metrics { grid-template-columns: minmax(0,1fr); }
   .metric { display: grid; grid-template-columns: 32px minmax(0,1fr) minmax(0,auto); align-items: center; column-gap: 8px; }
   .metric > p { margin-top: 0; }
-  .quick-button { padding-inline: 7px; gap: 6px; }
-  .quick-button .icon-tile { width: 32px; height: 32px; }
   .bottom-nav button { letter-spacing: -.035em; }
 }
 @media (prefers-reduced-motion: reduce) {

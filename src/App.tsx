@@ -14,7 +14,7 @@ export default function App() {
   const inReport = reportNames.includes(page)
   const auxiliary = !nav.main.some(([label]) => label === page)
   const toast = notice && <div className="toast" role="status"><Icon name="check" size={19}/><span>{notice}</span><button className="icon-button" aria-label="Tutup pesan" onClick={() => setNotice('')}><Icon name="close" size={17}/></button></div>
-  return <AppContext.Provider value={app}><div className="app-shell">
+  return <AppContext.Provider value={app}><div className={`app-shell${page === 'Beranda' ? ' has-fab' : ''}`}>
     <header className="topbar">
       <Brand/>
       <div className="top-actions">
@@ -27,6 +27,7 @@ export default function App() {
       {auxiliary && <button className="text-link section-back" onClick={() => inReport ? go('Laporan') : open('more')}><Icon name="back" size={17}/>{inReport ? 'Semua Laporan' : 'Menu KASTO'}</button>}
       <Screen page={page}/>
     </main>
+    {page === 'Beranda' && <button className="fab" onClick={() => open('add')}><Icon name="plus" size={20}/>Catat</button>}
     <nav className="bottom-nav" aria-label="Navigasi utama">{nav.main.map(([label, icon]) => <button key={label} aria-current={page === label ? 'page' : inReport && label === 'Laporan' ? 'location' : undefined} onClick={() => go(label)}><span><Icon name={icon} size={21}/></span>{label}</button>)}</nav>
     {modal && detail ? <Dialog key={`${modal.kind}-${modal.id || ''}`} title={String(detail[0])} full={fullScreenModals.includes(modal.kind)} close={() => setModal(null)} feedback={toast}>{detail[1]}</Dialog> : toast}
   </div></AppContext.Provider>

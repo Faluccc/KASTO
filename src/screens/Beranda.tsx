@@ -1,40 +1,52 @@
 import { rupiah } from '../data'
 import { Trend } from '../charts/Trend'
-import { Icon, itemIcon } from '../components/Icon'
-import { TxList } from '../components/lists'
-import { Btn, Tile } from '../components/ui'
-import { units } from '../lib/format'
+import { Icon } from '../components/Icon'
+import { PeriodButton, TxList } from '../components/lists'
+import { Tile } from '../components/ui'
+import { compactRupiah } from '../lib/format'
 import { useApp } from '../state/AppContext'
 
+/** Angka ringkas yang tetap terbaca lengkap oleh pembaca layar. */
+function Compact({ amount }: { amount: number }) {
+  return <><span aria-hidden="true">{compactRupiah(amount)}</span><span className="sr-only">{rupiah(amount)}</span></>
+}
+
+/** Beranda: saldo, kas siap pakai, tiga angka utama, hal yang perlu perhatian, tren, dan aktivitas. Mencatat lewat tombol Catat (FAB). */
 export function Beranda() {
-  const { finance, open, go, greeting, owner, business, periodText, items, transactions, start, end, nav } = useApp()
-  const { income, expenses, net, cash, availableCash, periodMovements, low } = finance
+  const { finance, open, go, greeting, owner, business, transactions, start, end, reserve } = useApp()
+  const { income, expenses, net, cash, availableCash, dueTotal, dueSoon, periodMovements, low } = finance
   const metrics = [
-    ['Pemasukan', income, 'incoming', 'mint'],
-    ['Pengeluaran', expenses, 'outgoing', 'rose'],
-    ['Laba Bersih', net, 'trend', 'blue'],
+    ['Pemasukan', income, 'incoming', 'mint', () => go('Arus Kas')],
+    ['Pengeluaran', expenses, 'outgoing', 'rose', () => go('Arus Kas')],
+    ['Laba Bersih', net, 'trend', 'blue', () => go('Laba Rugi')],
   ] as const
+  const attention = [
+    low.length > 0 && { icon: 'alert', text: `${low.length} item stok rendah`, action: () => go('Stok', 'Stok rendah') },
+    dueSoon.length > 0 && { icon: 'outgoing', text: `${dueSoon.length} tagihan perlu dibayar · ${compactRupiah(dueTotal)}`, action: () => go('Utang') },
+  ].filter(x => !!x)
   return <>
-    <div className="page-head dashboard-head"><div><div className="eyebrow"><span/> RINGKASAN BISNIS</div><h1>{greeting}, {owner.split(' ')[0]}.</h1><p className="subtitle">Ini ringkasan kondisi bisnis {business.name} hari ini.</p></div><Btn icon="plus" onClick={() => open('add')}>Catat Transaksi</Btn></div>
-    <section className="overview"><div className="section-title"><h2>Ringkasan Keuangan</h2><button className="period-note" onClick={() => open('period')}><Icon name="calendar" size={16}/>{periodText}</button></div>
-      <div className="metrics">
-        <div className="cash-card">
-          <svg className="cash-decoration" viewBox="0 0 240 164" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><path d="M-18 163c30-17 46-13 68-38s38-13 59-28 15-30 43-38 28 2 49-18 24-29 46-38v180H-18Z" fill="var(--color-primary-glow)" opacity=".13"/><path d="M-18 163c30-17 46-13 68-38s38-13 59-28 15-30 43-38 28 2 49-18 24-29 46-38" fill="none" stroke="var(--color-primary-glow)" strokeOpacity=".65" strokeWidth="2"/><path d="M54 169c23-18 41-16 61-33s37-11 58-28 28-28 73-36M116 169c15-10 27-11 50-24s45-34 80-34" fill="none" stroke="var(--color-primary-glow)" strokeOpacity=".26"/></svg>
-          <span className="cash-icon"><Icon name="wallet" size={22}/></span><p>Saldo Kas</p><strong>{rupiah(cash)}</strong><span className="cash-caption">Total saldo saat ini</span>
-        </div>
-        <button className="panel record col-span-full border-b px-3 last:border-b" onClick={() => open('available-cash')}><Tile name="wallet" tone="mint"/><span className="record-text"><strong>Kas Siap Pakai</strong><small>Estimasi hari ini</small></span><strong className="text-success">{rupiah(Math.max(0, availableCash))}</strong><Icon name="chevron" size={16}/></button>
-        {metrics.map(([label, value, icon, tone]) => <div className="metric panel" key={label}><Tile name={icon} tone={tone}/><p>{label}</p><strong>{rupiah(value)}</strong></div>)}
-      </div>
-    </section>
-    <section className="quick-section"><div className="section-title"><h2>Aksi Cepat</h2></div><div className="quick-grid">{nav.record.slice(0, 4).map(([label, icon, kind]) => <button key={kind} className="quick-button" onClick={() => open(kind)}><Tile name={icon} tone="violet"/><strong>Catat {label}</strong><Icon name="chevron" size={16}/></button>)}</div></section>
-    <div className="insights">
-      <Trend list={periodMovements} start={start} end={end}/>
-      <section className="panel stock-panel"><div className="flex items-start justify-between gap-3"><div><h2>Pantauan Stok</h2><p className="subtitle">Cek persediaan yang perlu diisi.</p></div><Tile name="box" tone="violet"/></div>
-        <button className="stock-alert" onClick={() => go('Stok', 'Stok rendah')}><Icon name="alert" size={18}/><strong>{low.length} item stok rendah</strong><Icon name="chevron" size={16}/></button>
-        <div className="stock-rows">{(low.length ? low : items).slice(0, 3).map(i => <button key={i.id} onClick={() => open('item-detail', i.id)}><span className={`stock-icon ${i.qty <= i.min ? 'amber' : 'mint'}`}><Icon name={itemIcon(i.type)} size={17}/></span><span className="record-text"><strong>{i.name}</strong><small>{i.type}{i.qty <= i.min ? ' · Stok rendah' : ''}</small></span><span className={i.qty <= i.min ? 'text-warning' : 'text-success'}>{units(i.qty)} {i.unit}</span></button>)}</div>
-        <button className="text-link" onClick={() => go('Stok')}>Lihat semua stok <Icon name="arrow" size={16}/></button>
-      </section>
+    <div className="page-head home-head">
+      <div><h1>{greeting}, {owner.split(' ')[0]}.</h1><p className="subtitle">Ringkasan {business.name}.</p></div>
+      <PeriodButton/>
     </div>
-    <section className="panel activity"><div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4"><div><h2>Aktivitas Terbaru</h2><p className="subtitle">Transaksi terakhir bisnis kamu.</p></div><button className="text-link" onClick={() => go('Transaksi')}>Lihat semua transaksi <Icon name="arrow" size={16}/></button></div><TxList list={transactions.slice(0, 4)}/></section>
+    <section className="metrics" aria-label="Ringkasan keuangan">
+      <div className="cash-card">
+        <svg className="cash-decoration" viewBox="0 0 240 164" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><path d="M-18 163c30-17 46-13 68-38s38-13 59-28 15-30 43-38 28 2 49-18 24-29 46-38v180H-18Z" fill="var(--color-primary-glow)" opacity=".13"/><path d="M-18 163c30-17 46-13 68-38s38-13 59-28 15-30 43-38 28 2 49-18 24-29 46-38" fill="none" stroke="var(--color-primary-glow)" strokeOpacity=".65" strokeWidth="2"/></svg>
+        <p>Saldo Kas</p><strong><Compact amount={cash}/></strong><span className="cash-caption">Tepatnya {rupiah(cash)}</span>
+      </div>
+      <button className="panel available" onClick={() => open('available-cash')}>
+        <span className="available-top"><Tile name="wallet" tone="mint"/><strong className="flex-1">Kas Siap Pakai</strong><strong className={availableCash < 0 ? 'text-danger' : 'text-success'}><Compact amount={Math.max(0, availableCash)}/></strong><Icon name="chevron" size={16}/></span>
+        <span className="formula">Saldo {compactRupiah(cash)} − tagihan 30 hari {compactRupiah(dueTotal)} − cadangan {compactRupiah(reserve)}</span>
+        {availableCash < 0 && <span className="formula text-danger"><Icon name="alert" size={15}/> Kurang {compactRupiah(-availableCash)}</span>}
+      </button>
+      {metrics.map(([label, value, icon, tone, action]) => <button className="metric panel" key={label} onClick={action}><Tile name={icon} tone={tone}/><p>{label}</p><strong><Compact amount={value}/></strong></button>)}
+    </section>
+    <section className="panel attention" aria-labelledby="attention-title">
+      <h2 id="attention-title">Perlu Perhatian</h2>
+      {attention.length ? attention.map(a => <button className="record" key={a.text} onClick={a.action}><Tile name={a.icon} tone="amber"/><span className="record-text"><strong>{a.text}</strong></span><Icon name="chevron" size={16}/></button>)
+        : <p className="record"><Tile name="check" tone="mint"/><span className="record-text"><strong>Semua aman</strong><small>Tidak ada stok rendah atau tagihan dalam 30 hari.</small></span></p>}
+    </section>
+    <Trend list={periodMovements} start={start} end={end}/>
+    <section className="panel activity"><div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4"><h2>Aktivitas Terbaru</h2><button className="text-link" onClick={() => go('Transaksi')}>Lihat semua <Icon name="arrow" size={16}/></button></div><TxList list={transactions.slice(0, 4)}/></section>
   </>
 }
