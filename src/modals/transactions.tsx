@@ -5,6 +5,7 @@ import { Commerce } from '../forms/Commerce'
 import { agingItems, agingLabels, cashGroupLabels, fundingKind, spendingCategories, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfProduct, spendingOfCategory, type AgingBucket, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
 import { TxList } from '../components/lists'
 import { AgingList } from '../screens/reports/Aging'
+import { ExportPanel } from './ExportPanel'
 import { monthLabel, periodPresets, units } from '../lib/format'
 import { averageCost, moveItem as move } from '../lib/stock'
 import { txIcon } from '../navigation'
@@ -24,6 +25,7 @@ export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, 
     {dueSoon.length > 0 && <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Lihat tagihan ({dueSoon.length})</summary>{dueSoon.map(t => <button type="button" className="record" key={t.id} onClick={() => open('transaction', t.id)}><span className="record-text"><strong>{t.title}</strong><small>{t.dueDate ? `Jatuh tempo ${monthLabel(t.dueDate, true)}` : 'Belum ada tanggal; disisihkan untuk berjaga-jaga'}</small></span><strong>{rupiah(t.amount - paid(t))}</strong><Icon name="chevron" size={16}/></button>)}</details>}
     <Field label="Atur cadangan operasional (Rp)"><input name="reserve" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" required defaultValue={reserve}/></Field>
   </>, (_, n) => { setReserve(n('reserve')); done('Cadangan operasional diperbarui.') }, 'Simpan Cadangan')]
+  if (kind === 'export' && id) return ['Ekspor & Bagikan', <ExportPanel report={id}/>]
   if (kind === 'budget') {
     // Anggaran bulanan untuk laporan Anggaran vs Realisasi (budgetReport di finance.ts).
     const { budget, setBudget } = app

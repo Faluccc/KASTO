@@ -1,5 +1,7 @@
 import { PageHead, PeriodButton, TxList } from '../../components/lists'
 import { useApp } from '../../state/AppContext'
+import { Icon } from '../../components/Icon'
+import { exportableReports } from '../../lib/export'
 import { Aging } from './Aging'
 import { Hpp } from '../Hpp'
 import { ArusKas } from './ArusKas'
@@ -23,10 +25,10 @@ export function ReportPage({ page, embedded = false }: { page: string; embedded?
 }
 
 function ReportBody({ page, embedded }: { page: string; embedded: boolean }) {
-  const { finance, transactions } = useApp()
+  const { finance, transactions, open } = useApp()
   const { sales, periodMovements, current } = finance
   const lists = page === 'Laporan Penjualan' ? sales : page === 'Arus Kas' ? transactions.filter(t => periodMovements.some(m => m.id === t.id)) : current
-  return <>{!embedded && <PageHead title={page} term={page} text={page === 'Neraca' ? 'Posisi usaha hari ini: apa yang dimiliki, dan dari mana asalnya.' : page === 'Perubahan Modal' ? 'Perubahan modal pemilik pada periode terpilih.' : page === 'Titik Impas' ? 'Berapa penjualan yang dibutuhkan agar tidak rugi.' : page === 'Anggaran vs Realisasi' ? 'Rencana bulanan dibanding yang benar-benar terjadi.' : 'Tinjau ringkasan dan rincian catatan bisnis.'} action={<PeriodButton/>}/>}
+  return <>{!embedded && <PageHead title={page} term={page} text={page === 'Neraca' ? 'Posisi usaha hari ini: apa yang dimiliki, dan dari mana asalnya.' : page === 'Perubahan Modal' ? 'Perubahan modal pemilik pada periode terpilih.' : page === 'Titik Impas' ? 'Berapa penjualan yang dibutuhkan agar tidak rugi.' : page === 'Anggaran vs Realisasi' ? 'Rencana bulanan dibanding yang benar-benar terjadi.' : 'Tinjau ringkasan dan rincian catatan bisnis.'} action={<div className="chip-line"><PeriodButton/>{exportableReports.includes(page) && <button type="button" className="chip" onClick={() => open('export', page)}><Icon name="share" size={16}/>Ekspor & Bagikan</button>}</div>}/>}
     {page === 'Laba Rugi' && <LabaRugi/>}
     {page === 'Arus Kas' && <ArusKas/>}
     {page === 'Laba per Produk' && <LabaPerProduk/>}

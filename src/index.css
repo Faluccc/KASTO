@@ -272,6 +272,11 @@
   .show-more { @apply flex min-h-11 w-full items-center justify-center gap-1 rounded-lg text-body font-semibold text-primary-text hover:bg-primary-subtle; }
   .show-more svg { @apply rotate-90; }
   .show-more[aria-expanded='true'] svg { @apply -rotate-90; }
+  /* Lembar Ekspor & Bagikan */
+  .export-preview { @apply grid gap-1 rounded-lg bg-primary-subtle p-3 text-body; }
+  .export-preview ul { @apply mt-1 grid list-disc gap-0.5 pl-5 text-caption text-ink-soft; }
+  .export-actions { @apply grid gap-2; }
+  .export-actions .btn { @apply w-full justify-center; }
   /* Tautan ke laporan lain di bawah daftar */
   .report-link { @apply flex min-h-11 w-full items-center justify-center gap-1 rounded-lg text-body font-semibold text-primary-text hover:bg-primary-subtle; }
   /* Kemajuan menuju target (titik impas, anggaran) */
