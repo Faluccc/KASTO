@@ -1,4 +1,4 @@
-import { today, type Item, type Transaction } from '../data.ts'
+import { today, type Funding, type Item, type Transaction } from '../data.ts'
 import { subDate, sum } from './format.ts'
 
 // Fungsi murni untuk semua angka keuangan KASTO. Tidak ada React di sini.
@@ -98,6 +98,33 @@ export const totalOutstandingAsOf = (list: Transaction[], asOf: string) => sum(l
 export const fixedAssetsAsOf = (transactions: Transaction[], asOf: string) =>
   sum(transactions.filter(t => t.flow === 'capex' && isOut(t) && t.date <= asOf).map(t => t.amount))
 
+// ---------- Pendanaan: pinjaman, modal, prive ----------
+
+/**
+ * Jenis pendanaan satu transaksi, atau null bila bukan pendanaan.
+ * Data lama tanpa `funding`: Pemasukan dianggap setoran modal, Pengeluaran dianggap prive.
+ */
+export const fundingKind = (t: Transaction): Funding | null => {
+  if (t.flow !== 'financing' || (!isIn(t) && !isOut(t))) return null
+  return t.funding ?? (isIn(t) ? 'equity' : 'drawing')
+}
+
+/**
+ * Posisi pendanaan sampai `asOf`:
+ * - loanBalance: pinjaman masuk − pembayaran pokok pinjaman (kewajiban). Bunga dicatat sebagai beban operasional.
+ * - contributions: setoran modal pemilik (menambah ekuitas).
+ * - drawings: prive, uang usaha yang diambil untuk pribadi (mengurangi ekuitas, bukan beban).
+ */
+export function fundingAsOf(transactions: Transaction[], asOf: string) {
+  const list = transactions.filter(t => t.date <= asOf)
+  const total = (kind: Funding, dir: (t: Transaction) => boolean) => sum(list.filter(t => fundingKind(t) === kind && dir(t)).map(t => t.amount))
+  return {
+    loanBalance: total('loan', isIn) - total('loan', isOut),
+    contributions: total('equity', isIn) - total('equity', isOut),
+    drawings: total('drawing', isOut) - total('drawing', isIn),
+  }
+}
+
 // ---------- Ringkasan untuk aplikasi ----------
 
 export type FinanceInput = {
@@ -151,11 +178,14 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const low = items.filter(i => i.qty <= i.min)
   const stockValue = sum(items.map(i => i.qty * i.cost))
 
-  // Neraca hari ini (tanpa pinjaman dan modal; lihat catatan Fase 1)
+  // Neraca hari ini: aset − kewajiban = aset bersih (ekuitas)
   const receivableTotal = totalOutstandingAsOf(receivables, now)
   const payableTotal = totalOutstandingAsOf(payables, now)
   const fixedAssets = fixedAssetsAsOf(transactions, now)
-  const netAssets = cash + stockValue + receivableTotal + fixedAssets - payableTotal
+  const funding = fundingAsOf(transactions, now)
+  const totalAssets = cash + stockValue + receivableTotal + fixedAssets
+  const liabilities = payableTotal + funding.loanBalance
+  const netAssets = totalAssets - liabilities
 
   return {
     inPeriod, current, movements, periodMovements,
@@ -166,7 +196,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
     cash, priorCash, operatingCash, capex, fcf,
     receivables, payables, receivablesAtEnd, payablesAtEnd, dueSoon, dueTotal, availableCash,
     low, stockValue,
-    receivableTotal, payableTotal, fixedAssets, netAssets,
+    receivableTotal, payableTotal, fixedAssets, funding, totalAssets, liabilities, netAssets,
   }
 }
 export type Finance = ReturnType<typeof computeFinance>

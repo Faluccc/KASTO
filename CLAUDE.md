@@ -15,7 +15,18 @@ Struktur:
 - `src/components/`: `Icon`, komponen dasar (`ui.tsx`), dan blok daftar (`lists.tsx`). `src/charts/`, `src/forms/`, `src/navigation.ts` (menu dan nama laporan).
 - `src/data.ts`: tipe, data demo, `rupiah()`, `today()`. `src/index.css`: token `@theme` dan komponen `@layer components`.
 
-Perintah: `pnpm build`, `pnpm typecheck` (Node 22 dan pnpm 10 via corepack).
+Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via corepack). Tes keuangan: `src/lib/finance.test.ts` dengan data uji tetap di `finance.fixture.ts` (node:test bawaan, tanpa dependensi).
+
+## Keputusan pencatatan keuangan
+- Laba Rugi: pendapatan penjualan = hanya Penjualan. Pemasukan selain pendanaan = "Pendapatan lain" (tidak ikut laba kotor, ikut laba bersih). Laba kotor = penjualan − HPP.
+- Piutang/Utang: laporan menampilkan semua tagihan yang masih terbuka per akhir periode, dari tanggal transaksi berapa pun.
+- Belanja aset (`flow: 'capex'`) dicatat sebagai aset tetap di Neraca, bukan beban. Belum ada penyusutan.
+- Pendanaan (`flow: 'financing'`) punya `funding`:
+  - `loan` (pinjaman): Pemasukan menambah kewajiban, Pengeluaran (bayar pokok) menguranginya. Bunga dicatat sebagai beban operasional.
+  - `equity` (setoran modal pemilik): menambah ekuitas. Modal awal = "Saldo kas awal" di konfigurasi.
+  - `drawing` (prive): Pengeluaran yang mengurangi ekuitas, bukan beban.
+  - Data lama tanpa `funding`: Pemasukan dianggap setoran modal, Pengeluaran dianggap prive.
+- Neraca: aset (kas + persediaan + piutang + aset tetap) − kewajiban (utang usaha + sisa pinjaman) = aset bersih (ekuitas).
 
 ## Aturan
 - Bahasa UI: Bahasa Indonesia, nada ramah dan sederhana. Pengguna adalah pemilik UMKM, bukan akuntan.

@@ -1,7 +1,9 @@
 export type Movement = { date: string; delta: number; note: string }
 export type Item = { id: string; name: string; type: string; category: string; unit: string; qty: number; min: number; cost: number; price?: number; moves: Movement[] }
 type Line = { item: string; qty: number; price: number }
-export type Transaction = { id: string; type: string; title: string; amount: number; date: string; paid?: number; party?: string; channel?: string; method?: string; category?: string; item?: string; qty?: number; cost?: number; lines?: Line[]; dueDate?: string; flow?: 'operation' | 'capex' | 'financing'; payments?: { date: string; amount: number }[] }
+/** Jenis pendanaan (hanya untuk flow 'financing'): pinjaman, setoran modal pemilik, atau prive. */
+export type Funding = 'loan' | 'equity' | 'drawing'
+export type Transaction = { id: string; type: string; title: string; amount: number; date: string; paid?: number; party?: string; channel?: string; method?: string; category?: string; item?: string; qty?: number; cost?: number; lines?: Line[]; dueDate?: string; flow?: 'operation' | 'capex' | 'financing'; funding?: Funding; payments?: { date: string; amount: number }[] }
 type Material = { item: string; qty: number }
 export type Recipe = { id: string; name: string; product: string; ingredients: Material[] }
 export type Order = {

@@ -2,7 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Transaction } from '../data.ts'
 import {
-  cashMovements, compareValues, computeFinance, fixedAssetsAsOf, marginPct, openItemsAsOf, outstandingAsOf,
+  cashMovements, compareValues, computeFinance, fixedAssetsAsOf, fundingAsOf, marginPct, openItemsAsOf, outstandingAsOf,
   paidAsOf, periodChange, previousPeriod, profitAndLoss,
 } from './finance.ts'
 import { END, fixtureInput, fixtureTransactions, NOW, RESERVE, START } from './finance.fixture.ts'
@@ -114,9 +114,48 @@ describe('Neraca (temuan 2: belanja aset)', () => {
     assert.equal(fixedAssetsAsOf(fixtureTransactions, '2026-06-19'), 0)
     assert.equal(f.fixedAssets, 1_500_000)
   })
-  it('aset bersih = kas + persediaan + piutang + aset tetap − utang (dulu 1.510.000)', () => {
+  it('aset = kas + persediaan + piutang + aset tetap; kewajiban = utang usaha + sisa pinjaman', () => {
     assert.equal(f.stockValue, 10_000)
-    assert.equal(f.netAssets, 2_200_000 + 10_000 + 200_000 + 1_500_000 - 900_000)
+    assert.equal(f.totalAssets, 2_200_000 + 10_000 + 200_000 + 1_500_000)
+    assert.equal(f.liabilities, 900_000 + 2_000_000)
+  })
+  it('aset bersih = aset − kewajiban (dulu 1.510.000: mesin hilang dan pinjaman tidak dihitung)', () => {
+    assert.equal(f.netAssets, 3_910_000 - 2_900_000)
+  })
+})
+
+describe('Pendanaan: pinjaman, setoran modal, prive', () => {
+  const extra: Transaction[] = [
+    { id: 'M1', type: 'Pemasukan', title: 'Setoran modal', amount: 1_000_000, date: '2026-06-02', flow: 'financing', funding: 'equity' },
+    { id: 'L2', type: 'Pengeluaran', title: 'Bayar pokok pinjaman', amount: 500_000, date: '2026-06-25', flow: 'financing', funding: 'loan' },
+    { id: 'D1', type: 'Pengeluaran', title: 'Prive', amount: 200_000, date: '2026-06-28', flow: 'financing', funding: 'drawing' },
+  ]
+  const g = computeFinance({ ...fixtureInput, transactions: [...fixtureTransactions, ...extra] })
+  it('pembayaran pokok mengurangi sisa pinjaman', () => {
+    assert.equal(g.funding.loanBalance, 2_000_000 - 500_000)
+  })
+  it('setoran modal dan prive tercatat terpisah', () => {
+    assert.equal(g.funding.contributions, 1_000_000)
+    assert.equal(g.funding.drawings, 200_000)
+  })
+  it('pendanaan tidak memengaruhi laba rugi maupun arus kas operasi', () => {
+    assert.deepEqual(g.pnl, f.pnl)
+    assert.equal(g.operatingCash, f.operatingCash)
+  })
+  it('pendanaan mengubah kas, dan aset bersih bergerak sebesar setoran − prive', () => {
+    assert.equal(g.cash, 2_200_000 + 1_000_000 - 500_000 - 200_000)
+    assert.equal(g.netAssets - f.netAssets, 1_000_000 - 200_000)
+  })
+  it('data lama tanpa jenis pendanaan: Pemasukan = setoran modal, Pengeluaran = prive', () => {
+    const legacy: Transaction[] = [
+      { id: 'X1', type: 'Pemasukan', title: 'Modal', amount: 700_000, date: '2026-06-03', flow: 'financing' },
+      { id: 'X2', type: 'Pengeluaran', title: 'Ambil pribadi', amount: 100_000, date: '2026-06-04', flow: 'financing' },
+    ]
+    assert.deepEqual(fundingAsOf(legacy, NOW), { loanBalance: 0, contributions: 700_000, drawings: 100_000 })
+  })
+  it('pendanaan setelah tanggal posisi belum dihitung', () => {
+    assert.equal(fundingAsOf(extra, '2026-06-24').loanBalance, 0)
+    assert.equal(fundingAsOf(extra, '2026-06-24').contributions, 1_000_000)
   })
 })
 

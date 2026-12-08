@@ -19,7 +19,7 @@ export const fixtureTransactions: Transaction[] = [
   // Pemasukan non-penjualan (misalnya jasa kemas) bulan ini
   { id: 'I1', type: 'Pemasukan', title: 'Jasa kemas', amount: 300_000, date: '2026-06-12', flow: 'operation' },
   // Pendanaan: pinjaman masuk
-  { id: 'F1', type: 'Pemasukan', title: 'Pinjaman bank', amount: 2_000_000, date: '2026-06-01', flow: 'financing' },
+  { id: 'F1', type: 'Pemasukan', title: 'Pinjaman bank', amount: 2_000_000, date: '2026-06-01', flow: 'financing', funding: 'loan' },
   // Beban operasional
   { id: 'E1', type: 'Pengeluaran', title: 'Listrik', amount: 400_000, date: '2026-06-15', flow: 'operation' },
   // Belanja aset (mesin)
