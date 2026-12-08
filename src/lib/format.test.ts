@@ -1,6 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compactRupiah } from './format.ts'
+import { compactRupiah, periodPresets } from './format.ts'
+
+test('periodPresets: rentang benar, termasuk pergantian tahun', () => {
+  assert.deepEqual(periodPresets('2026-03-15'), [
+    ['7 hari terakhir', '2026-03-09', '2026-03-15'],
+    ['30 hari terakhir', '2026-02-14', '2026-03-15'],
+    ['Bulan ini', '2026-03-01', '2026-03-15'],
+    ['Bulan lalu', '2026-02-01', '2026-02-28'],
+  ])
+  assert.deepEqual(periodPresets('2027-01-05')[3], ['Bulan lalu', '2026-12-01', '2026-12-31'])
+})
 
 test('compactRupiah: juta dengan satu desimal, koma Indonesia', () => {
   assert.equal(compactRupiah(3_800_000), 'Rp 3,8 jt')

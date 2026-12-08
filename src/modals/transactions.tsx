@@ -3,7 +3,7 @@ import { Icon } from '../components/Icon'
 import { Badge, Btn, DangerZone, Field, Tile } from '../components/ui'
 import { Commerce } from '../forms/Commerce'
 import { isIn, paid } from '../lib/finance'
-import { monthLabel, units } from '../lib/format'
+import { monthLabel, periodPresets, units } from '../lib/format'
 import { averageCost, moveItem as move } from '../lib/stock'
 import { txIcon } from '../navigation'
 import type { ModalBuilder } from './helpers'
@@ -13,7 +13,7 @@ const cashKinds: Record<string, string> = { cash: 'Transaksi Kas', expense: 'Pen
 
 /** Kas Siap Pakai, periode, pilihan tambah transaksi, form kas, penjualan/pembelian, detail transaksi. */
 export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, dateField }) => {
-  const { finance, items, transactions, business, prefs, reserve, start, end, open, done, setModal, setError, setNotice, setReserve, setStart, setEnd, setItems, setTransactions, partners, nav } = app
+  const { finance, items, transactions, business, prefs, reserve, start, end, open, done, setModal, setError, setNotice, setReserve, setStart, setEnd, setItems, setTransactions, partners, nav, customerFilter, setCustomerFilter, productFilter, setProductFilter, channelFilter, setChannelFilter } = app
   const { cash, dueTotal, availableCash, dueSoon } = finance
   const transaction = transactions.find(t => t.id === id)
   if (kind === 'available-cash') return ['Kas Siap Pakai', form(<>
@@ -22,7 +22,13 @@ export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, 
     {dueSoon.length > 0 && <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Lihat tagihan ({dueSoon.length})</summary>{dueSoon.map(t => <button type="button" className="record" key={t.id} onClick={() => open('transaction', t.id)}><span className="record-text"><strong>{t.title}</strong><small>{t.dueDate ? `Jatuh tempo ${monthLabel(t.dueDate, true)}` : 'Belum ada tanggal; disisihkan untuk berjaga-jaga'}</small></span><strong>{rupiah(t.amount - paid(t))}</strong><Icon name="chevron" size={16}/></button>)}</details>}
     <Field label="Atur cadangan operasional (Rp)"><input name="reserve" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" required defaultValue={reserve}/></Field>
   </>, (_, n) => { setReserve(n('reserve')); done('Cadangan operasional diperbarui.') }, 'Simpan Cadangan')]
-  if (kind === 'period') return ['Pilih Periode', form(<div className="form-grid"><Field label="Tanggal mulai"><input required name="start" type="date" defaultValue={start}/></Field><Field label="Tanggal akhir"><input required name="end" type="date" defaultValue={end}/></Field></div>, v => { if (v('start') > v('end')) return setError('Tanggal akhir harus sama dengan atau setelah tanggal mulai.'); setStart(v('start')); setEnd(v('end')); done('Periode diperbarui.') }, 'Terapkan')]
+  if (kind === 'sale-filter') return ['Filter Penjualan', form(<>
+    <Field label="Pelanggan"><input name="customer" defaultValue={customerFilter} placeholder="Ketik nama pelanggan"/></Field>
+    <Field label="Produk"><select name="product" defaultValue={productFilter}><option>Semua</option>{items.filter(i => i.type !== 'Bahan Baku').map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field>
+    <Field label="Saluran penjualan"><select name="channel" defaultValue={channelFilter}>{['Semua', 'Toko', 'Online', 'Reseller'].map(x => <option key={x}>{x}</option>)}</select></Field>
+    <button type="button" className="text-link justify-self-start" onClick={() => { setCustomerFilter(''); setProductFilter('Semua'); setChannelFilter('Semua'); setModal(null) }}>Hapus semua filter</button>
+  </>, v => { setCustomerFilter(v('customer')); setProductFilter(v('product')); setChannelFilter(v('channel')); setModal(null) }, 'Terapkan')]
+  if (kind === 'period') return ['Pilih Periode', form(<><div className="chip-row" role="group" aria-label="Pilihan cepat">{periodPresets().map(([label, from, to]) => <button type="button" key={label} className="chip" aria-pressed={from === start && to === end} onClick={() => { setStart(from); setEnd(to); done(`Periode: ${label}.`) }}>{label}</button>)}</div><div className="form-grid"><Field label="Tanggal mulai"><input required name="start" type="date" defaultValue={start}/></Field><Field label="Tanggal akhir"><input required name="end" type="date" defaultValue={end}/></Field></div></>, v => { if (v('start') > v('end')) return setError('Tanggal akhir harus sama dengan atau setelah tanggal mulai.'); setStart(v('start')); setEnd(v('end')); done('Periode diperbarui.') }, 'Terapkan')]
   if (kind === 'add') return ['Catat', <div className="record-grid">{nav.record.map(([label, icon, action]) => <button className="record-choice" key={action} onClick={() => open(action)}><Tile name={icon} tone="violet"/><strong>{label}</strong></button>)}</div>]
   if (cashKinds[kind]) return [`Catat ${cashKinds[kind]}`, form(<><div className="form-grid"><Field label="Jenis transaksi"><select name="type" defaultValue={cashKinds[kind] === 'Transaksi Kas' ? 'Pemasukan' : cashKinds[kind]}>{['Pemasukan','Pengeluaran','Transfer'].map(x => <option key={x}>{x}</option>)}</select></Field><Field label="Nominal (Rp)"><input name="amount" type="number" min="1" step="1" required placeholder="0"/></Field></div><div className="form-grid"><Field label="Kategori"><input name="category" list="categories" placeholder="Contoh: Operasional" required/><datalist id="categories">{prefs.categories.split(',').map(x => <option key={x}>{x.trim()}</option>)}</datalist></Field><Field label="Akun"><select name="method"><option>Kas Tunai</option><option>Rekening Bank</option><option>QRIS</option></select></Field></div><Field label="Kelompok arus kas"><select name="flow"><option value="operation">Operasional</option><option value="capex">Belanja aset (mesin atau peralatan)</option><option value="financing:loan">Pendanaan: pinjaman masuk atau bayar pokok pinjaman</option><option value="financing:equity">Pendanaan: setoran modal pemilik</option><option value="financing:drawing">Pendanaan: prive (ambil uang usaha untuk pribadi)</option></select></Field>{dateField}<Field label="Keterangan"><textarea name="title" required placeholder="Contoh: Bayar listrik toko"/></Field></>, (v,n) => {
     const type = v('type')

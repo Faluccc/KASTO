@@ -26,7 +26,10 @@ const glyphs: Record<string, ReactNode> = {
   eye: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></>,
   cloud: <><path d="M6 18h12a4 4 0 1 0-.6-8 6 6 0 0 0-11.5 1A3.5 3.5 0 0 0 6 18Z"/></>,
   // Jenis persediaan: daun = bahan baku, kotak = produk jadi, label harga = barang dagang
-  leaf: <><path d="M5 20c0-9 6-15 15-15 0 9-6 15-15 15Z"/><path d="M5 20 14 11"/></>,
+  filter: <path d="M4 6h16M7 12h10m-7 6h4"/>,
+  info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></>,
+  offline: <><path d="M6 18h12a4 4 0 0 0 1.5-7.7M14.5 5.2A6 6 0 0 0 5.9 11 3.5 3.5 0 0 0 6 18"/><path d="m3 3 18 18"/></>,
+  leaf:<><path d="M5 20c0-9 6-15 15-15 0 9-6 15-15 15Z"/><path d="M5 20 14 11"/></>,
   tag: <><path d="M3 11.5V4a1 1 0 0 1 1-1h7.5L21 12.5 12.5 21 3 11.5Z"/><circle cx="7.5" cy="7.5" r="1.5"/></>,
 }
 

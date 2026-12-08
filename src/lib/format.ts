@@ -24,6 +24,18 @@ export const compactRupiah = (amount: number) => {
 export const monthLabel = (date: string, year = false) =>
   new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) }).format(new Date(`${date}T12:00:00`))
 
+/** Pilihan cepat periode: [label, mulai, akhir], dihitung dari `now`. */
+export const periodPresets = (now = today()): [string, string, string][] => {
+  const monthStart = `${now.slice(0, 7)}-01`
+  const lastMonthEnd = subDate(1, monthStart)
+  return [
+    ['7 hari terakhir', subDate(6, now), now],
+    ['30 hari terakhir', subDate(29, now), now],
+    ['Bulan ini', monthStart, now],
+    ['Bulan lalu', `${lastMonthEnd.slice(0, 7)}-01`, lastMonthEnd],
+  ]
+}
+
 /** Tanggal `n` hari sebelum `from` (nilai negatif = hari setelahnya), format YYYY-MM-DD. */
 export const subDate = (n: number, from = today()) => {
   const d = new Date(`${from}T12:00:00`)

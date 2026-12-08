@@ -4,8 +4,8 @@ import { isIn, isOut, paid } from '../lib/finance'
 import { monthLabel, units } from '../lib/format'
 import { txIcon } from '../navigation'
 import { useApp } from '../state/AppContext'
-import { itemIcon } from './Icon'
-import { Badge, Btn, Empty, Tile } from './ui'
+import { Icon, itemIcon } from './Icon'
+import { Badge, Empty, Tile } from './ui'
 
 // Blok tampilan yang dipakai di banyak layar.
 
@@ -27,7 +27,19 @@ export function Stats({ entries }: { entries: [string, string][] }) {
   return <div className="mini-stats">{entries.map(([label, value]) => <div className="panel" key={label}><p className="subtitle mt-0">{label}</p><strong>{value}</strong></div>)}</div>
 }
 
+/** Chip periode: satu komponen untuk semua layar yang mengikuti periode. */
 export function PeriodButton() {
   const { open, periodText } = useApp()
-  return <Btn secondary icon="calendar" onClick={() => open('period')}>{periodText}</Btn>
+  return <button type="button" className="chip" onClick={() => open('period')} aria-label={`Periode ${periodText}, ubah periode`}><Icon name="calendar" size={16}/>{periodText}</button>
+}
+
+/** Chip pilihan cepat (satu pilihan aktif). Baris bisa digeser ke samping bila tidak muat. */
+export function FilterChips({ label, options, value, set }: { label: string; options: string[]; value: string; set: (v: string) => void }) {
+  return <div className="chip-row" role="group" aria-label={label}>{options.map(o => <button type="button" key={o} className="chip" aria-pressed={value === o} onClick={() => set(o)}>{value === o && <Icon name="check" size={15}/>}{o}</button>)}</div>
+}
+
+/** Tombol pembuka lembar Filter, dengan jumlah filter yang aktif. */
+export function FilterButton({ kind, active }: { kind: string; active: number }) {
+  const { open } = useApp()
+  return <button type="button" className="chip" aria-pressed={active > 0} onClick={() => open(kind)}><Icon name="filter" size={16}/>Filter{active > 0 && ` · ${active}`}</button>
 }

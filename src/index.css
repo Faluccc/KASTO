@@ -219,6 +219,13 @@
   .mini-stats strong { @apply mt-2 block text-dialog font-bold tracking-tight; overflow-wrap: anywhere; }
   .toolbar { @apply flex flex-wrap items-center gap-2 px-3 py-3; }
   .toolbar > .search { @apply basis-full; }
+  .toolbar > .chip-row { @apply basis-full; }
+  /* Chip: periode, filter cepat, tombol Filter. aria-pressed = aktif (ditandai ikon centang, bukan hanya warna). */
+  .chip { @apply inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-body font-semibold whitespace-nowrap text-ink-soft hover:border-primary-border hover:bg-primary-subtle; }
+  .chip[aria-pressed='true'] { @apply border-primary-border bg-primary-soft text-primary-text; }
+  .chip-row { @apply -mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1; scrollbar-width: none; }
+  .chip-line { @apply flex flex-wrap gap-2; }
+  .module-grid .chip-row { @apply mb-1; }
   .toolbar > :is(input,select) { @apply flex-1; }
   .toolbar > input { @apply min-w-36; }
   .search { @apply flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line px-3 text-muted; }
