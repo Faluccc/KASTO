@@ -25,10 +25,10 @@ function ReportBody({ page, embedded }: { page: string; embedded: boolean }) {
   // Piutang/Utang: semua tagihan yang masih terbuka per akhir periode, dari tanggal transaksi berapa pun.
   const lists = page === 'Piutang' ? receivablesAtEnd : page === 'Utang' ? payablesAtEnd : page === 'Laporan Penjualan' ? sales : page === 'Arus Kas' ? transactions.filter(t => periodMovements.some(m => m.id === t.id)) : current
   return <>{!embedded && <PageHead title={page} term={page} text={page === 'Neraca' ? 'Posisi bisnis saat ini, bukan saldo historis untuk periode terpilih.' : 'Tinjau ringkasan dan rincian catatan bisnis.'} action={<PeriodButton/>}/>}
-    {page === 'Laba Rugi' && <LabaRugi embedded={embedded}/>}
+    {page === 'Laba Rugi' && <LabaRugi/>}
     {page === 'Arus Kas' && <ArusKas embedded={embedded}/>}
     {page === 'Neraca' && <Neraca embedded={embedded}/>}
-    {page === 'Persediaan' ? <Persediaan/> : <>
+    {page === 'Laba Rugi' ? null : page === 'Persediaan' ? <Persediaan/> : <>
       {page === 'Laporan Penjualan' && <LaporanPenjualan/>}
       {['Piutang','Utang'].includes(page) && <Stats entries={[[`Sisa tagihan per ${monthLabel(end, true)}`, rupiah(totalOutstandingAsOf(lists, end))]]}/>}
       {embedded ? page !== 'Neraca' && <details className="panel"><summary className="cursor-pointer rounded-lg px-3 py-3 font-semibold">Rincian transaksi ({lists.length})</summary><TxList list={lists} full/></details> : <section className="panel"><h2 className="px-5 pt-5">Rincian Transaksi</h2><TxList list={lists} full/></section>}</>}

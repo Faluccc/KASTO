@@ -21,6 +21,9 @@ export const compactRupiah = (amount: number) => {
   return `${sign}Rp ${whole.format(abs)}`
 }
 
+/** Persen dengan satu desimal, misalnya "30,1%"; tanda pisah bila tidak ada nilai. */
+export const percentText = (value: number | null) => (value === null ? '—' : `${oneDecimal.format(value)}%`)
+
 export const monthLabel = (date: string, year = false) =>
   new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) }).format(new Date(`${date}T12:00:00`))
 

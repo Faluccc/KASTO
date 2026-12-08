@@ -2,8 +2,8 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Transaction } from '../data.ts'
 import {
-  cashMovements, compareValues, computeFinance, fixedAssetsAsOf, fundingAsOf, marginPct, openItemsAsOf, outstandingAsOf,
-  paidAsOf, periodChange, previousPeriod, profitAndLoss,
+  cashMovements, compareValues, computeFinance, expensesByCategory, fixedAssetsAsOf, fundingAsOf, healthSentence, marginPct, openItemsAsOf, outstandingAsOf,
+  paidAsOf, periodChange, pnlLineTransactions, previousPeriod, profitAndLoss, profitAndLossReport, UNCATEGORIZED,
 } from './finance.ts'
 import { END, fixtureInput, fixtureTransactions, NOW, RESERVE, START } from './finance.fixture.ts'
 import { averageCost, moveItem } from './stock.ts'
@@ -184,5 +184,60 @@ describe('Stok', () => {
   })
   it('averageCost = rata-rata tertimbang', () => {
     assert.equal(averageCost(item, 10, 30_000), (10 * 1_000 + 30_000) / 20)
+  })
+})
+
+describe('Laporan Laba Rugi (Fase 4 butir 1)', () => {
+  const expense = (id: string, amount: number, category?: string, flow: Transaction['flow'] = 'operation'): Transaction =>
+    ({ id, type: 'Pengeluaran', title: id, amount, date: '2026-06-10', category, flow })
+  const list = [expense('A', 300_000, 'Gaji'), expense('B', 100_000, 'Listrik'), expense('C', 50_000, 'Gaji'), expense('D', 20_000), expense('X', 900_000, 'Mesin', 'capex')]
+
+  it('beban per kategori: urut terbesar, tanpa kategori dikelompokkan, belanja aset tidak ikut', () => {
+    assert.deepEqual(expensesByCategory(list), [
+      { category: 'Gaji', amount: 350_000 }, { category: 'Listrik', amount: 100_000 }, { category: UNCATEGORIZED, amount: 20_000 },
+    ])
+  })
+  it('jumlah beban per kategori sama dengan beban operasional', () => {
+    const total = expensesByCategory(list).reduce((a, c) => a + c.amount, 0)
+    assert.equal(total, profitAndLoss(list).operatingExpenses)
+  })
+  it('drill-down: transaksi penyusun tiap baris menjumlah ke angka baris itu', () => {
+    const sumOf = (ts: Transaction[], pick: (t: Transaction) => number) => ts.reduce((a, t) => a + pick(t), 0)
+    const cur = f.current
+    assert.equal(sumOf(pnlLineTransactions(cur, 'salesRevenue'), t => t.amount), f.pnl.salesRevenue)
+    assert.equal(sumOf(pnlLineTransactions(cur, 'cogs'), t => t.cost || 0), f.pnl.cogs)
+    assert.equal(sumOf(pnlLineTransactions(cur, 'otherIncome'), t => t.amount), f.pnl.otherIncome)
+    assert.equal(sumOf(pnlLineTransactions(cur, 'operatingExpenses'), t => t.amount), f.pnl.operatingExpenses)
+    assert.deepEqual(pnlLineTransactions(list, 'expense:Gaji').map(t => t.id), ['A', 'C'])
+    assert.deepEqual(pnlLineTransactions(list, `expense:${UNCATEGORIZED}`).map(t => t.id), ['D'])
+  })
+  it('margin kotor dan bersih kedua periode; periode lalu = Mei (S2)', () => {
+    const r = f.pnlReport
+    assert.equal(r.grossMarginPct, 40)
+    assert.equal(r.netMarginPct, 30)
+    assert.equal(r.previous.netProfit, 200_000)
+    assert.equal(r.previousNetMarginPct, 40)
+    assert.equal(r.change.netProfit.changePct, 50)
+  })
+  it('kategori yang hanya ada di periode lalu tetap muncul dengan nilai 0', () => {
+    const r = profitAndLossReport([expense('N', 10_000, 'Baru')], [expense('O', 40_000, 'Lama')])
+    assert.deepEqual(r.categories, [{ category: 'Baru', amount: 10_000, previous: 0 }, { category: 'Lama', amount: 0, previous: 40_000 }])
+  })
+})
+
+describe('Kalimat Kesehatan Bisnis', () => {
+  it('naik dan turun dalam persen dibanding periode lalu', () => {
+    assert.equal(healthSentence(300_000, 200_000, 1, 1_000_000), 'Laba naik 50% dibanding periode lalu.')
+    assert.equal(healthSentence(176_000, 200_000, 1, 1_000_000), 'Laba turun 12% dibanding periode lalu.')
+    assert.ok(f.health.sentence.startsWith('Laba naik 50% dibanding periode lalu.'))
+  })
+  it('rugi, untung setelah rugi, stabil, dan belum ada penjualan', () => {
+    assert.equal(healthSentence(-50_000, 100_000, 1, 500_000), 'Usaha rugi pada periode ini: biaya lebih besar dari laba kotor.')
+    assert.equal(healthSentence(80_000, -20_000, 1, 500_000), 'Usaha untung pada periode ini, setelah rugi pada periode lalu.')
+    assert.equal(healthSentence(100_500, 100_000, 1, 500_000), 'Laba stabil dibanding periode lalu.')
+    assert.equal(healthSentence(0, 0, 1, 0), 'Belum ada penjualan pada periode ini.')
+  })
+  it('menambahkan peringatan bila kas siap pakai kurang', () => {
+    assert.match(healthSentence(300_000, 200_000, -1, 1_000_000), /Kas siap pakai sedang kurang/)
   })
 })

@@ -2,7 +2,8 @@ import { rupiah, today, type Funding, type Transaction } from '../data'
 import { Icon } from '../components/Icon'
 import { Badge, Btn, DangerZone, Field, Tile } from '../components/ui'
 import { Commerce } from '../forms/Commerce'
-import { isIn, paid } from '../lib/finance'
+import { isIn, paid, pnlLineTransactions, type PnlLine } from '../lib/finance'
+import { TxList } from '../components/lists'
 import { monthLabel, periodPresets, units } from '../lib/format'
 import { averageCost, moveItem as move } from '../lib/stock'
 import { txIcon } from '../navigation'
@@ -22,6 +23,14 @@ export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, 
     {dueSoon.length > 0 && <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Lihat tagihan ({dueSoon.length})</summary>{dueSoon.map(t => <button type="button" className="record" key={t.id} onClick={() => open('transaction', t.id)}><span className="record-text"><strong>{t.title}</strong><small>{t.dueDate ? `Jatuh tempo ${monthLabel(t.dueDate, true)}` : 'Belum ada tanggal; disisihkan untuk berjaga-jaga'}</small></span><strong>{rupiah(t.amount - paid(t))}</strong><Icon name="chevron" size={16}/></button>)}</details>}
     <Field label="Atur cadangan operasional (Rp)"><input name="reserve" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" required defaultValue={reserve}/></Field>
   </>, (_, n) => { setReserve(n('reserve')); done('Cadangan operasional diperbarui.') }, 'Simpan Cadangan')]
+  if (kind === 'drill' && id) {
+    // Drill-down Laba Rugi: transaksi penyusun satu baris (pnlLineTransactions di finance.ts).
+    const line = id as PnlLine
+    const list = pnlLineTransactions(finance.current, line)
+    const label = line.startsWith('expense:') ? `Beban: ${line.slice(8)}` : ({ salesRevenue: 'Penjualan', cogs: 'HPP', otherIncome: 'Pendapatan lain', operatingExpenses: 'Beban operasional' } as Record<string, string>)[line]
+    const total = line === 'cogs' ? list.reduce((a, t) => a + (t.cost || 0), 0) : list.reduce((a, t) => a + t.amount, 0)
+    return [label, <><div className="detail-row"><span>{list.length} transaksi{line === 'cogs' ? ' · HPP dari biaya pokok tiap penjualan' : ''}</span><strong>{rupiah(total)}</strong></div><TxList list={list} full empty="Tidak ada transaksi pada periode ini."/></>]
+  }
   if (kind === 'sale-filter') return ['Filter Penjualan', form(<>
     <Field label="Pelanggan"><input name="customer" defaultValue={customerFilter} placeholder="Ketik nama pelanggan"/></Field>
     <Field label="Produk"><select name="product" defaultValue={productFilter}><option>Semua</option>{items.filter(i => i.type !== 'Bahan Baku').map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field>

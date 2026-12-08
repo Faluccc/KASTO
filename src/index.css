@@ -231,7 +231,44 @@
   .toolbar > input { @apply min-w-36; }
   .search { @apply flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line px-3 text-muted; }
   .search input { @apply w-full border-0 bg-transparent px-0; }
-  .module-grid { @apply grid grid-cols-1 gap-3; }
+  /* Laporan */
+  .health h2 { @apply text-section; }
+  .health-sentence { @apply mt-1 text-body font-semibold text-ink; }
+  .health-grid { @apply mt-3 grid grid-cols-1 gap-2; }
+  .health-grid > div { @apply flex items-baseline justify-between gap-3 border-t border-line pt-2; }
+  .health-grid dt { @apply text-body text-muted; }
+  .health-grid dd { @apply text-right text-metric font-bold; }
+  .report-list { @apply px-3; }
+  .report-stack { @apply grid gap-4; }
+  .report-big { @apply mt-1 block text-display font-extrabold tracking-tight; }
+  .summary-pair { @apply mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3; }
+  .summary-pair strong { @apply mt-1 block text-section; }
+  .summary-pair .change { @apply mt-1; }
+  .change { @apply inline-flex items-center gap-1 text-caption font-semibold; }
+  .change.good { @apply text-success; }
+  .change.bad { @apply text-danger; }
+  .change.neutral { @apply text-muted; }
+  .report-note { @apply mt-4 flex gap-2 rounded-lg bg-primary-subtle p-3 text-caption text-ink-soft; }
+  .report-note > svg { @apply mt-0.5 shrink-0 text-primary-text; }
+  .bar-chart { @apply p-4; }
+  .bar-chart .legend { @apply justify-start text-caption; }
+  .bar-row { @apply mt-3 grid gap-1; }
+  .bar-label { @apply text-body font-semibold; }
+  .bar-track { @apply flex items-center gap-2; }
+  .bar { @apply block h-3 rounded-full bg-chart-1; }
+  .bar.previous { @apply bg-chart-2; }
+  .bar.negative { @apply bg-danger; }
+  .bar-value { @apply shrink-0 text-caption text-muted tabular-nums; }
+  .pnl-list { @apply px-3 pb-2; }
+  .pnl-row { @apply grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-line py-2.5 text-left last:border-b-0; }
+  button.pnl-row { @apply grid-cols-[minmax(0,1fr)_auto_16px] hover:bg-primary-subtle; }
+  .pnl-label { @apply text-body; }
+  .pnl-value { @apply text-right text-body font-semibold tabular-nums; }
+  .pnl-meta { @apply col-span-2 flex flex-wrap items-center gap-x-1 text-caption text-muted; }
+  button.pnl-row > svg { @apply row-span-2 row-start-1 col-start-3 text-muted; }
+  .pnl-row.strong .pnl-label, .pnl-row.strong .pnl-value { @apply font-bold; }
+  .pnl-row.sub { @apply pl-4; }
+  .pnl-row.sub .pnl-label { @apply text-ink-soft; }  .module-grid { @apply grid grid-cols-1 gap-3; }
   .report-grid { @apply grid grid-cols-2 gap-2; }
   .report-tile { @apply flex min-h-[72px] items-center gap-2 p-2.5 text-left hover:border-primary-border; }
   .report-tile strong { @apply flex-1; }

@@ -1,23 +1,33 @@
+import { rupiah } from '../data'
 import { Icon } from '../components/Icon'
-import { PageHead, PeriodButton, Term } from '../components/lists'
+import { FilterChips, PageHead, PeriodButton } from '../components/lists'
 import { Tile } from '../components/ui'
-import { reportIcons } from '../navigation'
+import { percentText } from '../lib/format'
+import { reportIcons, reportInfo } from '../navigation'
 import { useApp } from '../state/AppContext'
-import { ReportPage } from './reports/ReportPage'
 
-/** Halaman indeks Laporan: pilihan laporan + semua laporan dalam mode ringkas (embedded). */
+/**
+ * Halaman Laporan: kartu Kesehatan Bisnis, pilihan mode Sederhana/Lengkap, dan daftar laporan yang dibuka satu per satu.
+ * Sumber angka kartu: finance.health dari computeFinance() (laba bersih, margin bersih, kas siap pakai, healthSentence()).
+ */
 export function Laporan() {
-  const { go, nav } = useApp()
-  return <><PageHead title="Laporan Keuangan" text="Lihat semua laporan dalam satu halaman, atau buka laporan yang ingin kamu fokuskan." action={<PeriodButton/>}/>
-    <details className="panel mb-5 px-3">
-      <summary className="cursor-pointer rounded-lg py-3 font-semibold text-primary-text">Pilih satu laporan</summary>
-      <div className="report-grid pb-3">{nav.reports.map((name, i) => <button key={name} className="panel report-tile" onClick={() => go(name)}><Tile name={reportIcons[name]} tone={i % 2 ? 'mint' : 'violet'}/><strong>{name.replace('Laporan ', '')}</strong></button>)}</div>
-    </details>
-    <div className="grid gap-6">{nav.reports.map((name, i) => <section key={name} aria-labelledby={`report-${i}`}>
-      <div className="mb-2 flex items-center gap-2"><Tile name={reportIcons[name]} tone={i % 2 ? 'mint' : 'violet'}/><h2 className="flex min-w-0 flex-1 items-center gap-1" id={`report-${i}`}>{name.replace('Laporan ', '')}<Term name={name}/></h2><button className="text-link" aria-label={`Buka laporan ${name.replace('Laporan ', '')}`} onClick={() => go(name)}>Buka <Icon name="chevron" size={16}/></button></div>
-      {name === 'Neraca' && <p className="subtitle mb-2">Posisi bisnis saat ini, bukan saldo historis untuk periode terpilih.</p>}
-      {name === 'Persediaan' && <p className="subtitle mb-2">Stok saat ini; riwayat pergerakan mengikuti periode terpilih.</p>}
-      <ReportPage page={name} embedded/>
-    </section>)}</div>
+  const { go, nav, finance, reportMode, setReportMode } = useApp()
+  const { health } = finance
+  const reports = nav.reports.filter(name => reportMode === 'Lengkap' || reportInfo[name]?.simple)
+  return <><PageHead title="Laporan Keuangan" text="Pilih laporan yang ingin kamu lihat." action={<PeriodButton/>}/>
+    <section className="panel padded health" aria-labelledby="health-title">
+      <h2 id="health-title">Kesehatan Bisnis</h2>
+      <p className="health-sentence">{health.sentence}</p>
+      <dl className="health-grid">
+        <div><dt>Laba bersih</dt><dd className={health.netProfit < 0 ? 'text-danger' : ''}>{rupiah(health.netProfit)}</dd></div>
+        <div><dt>Margin bersih</dt><dd>{percentText(health.netMarginPct)}</dd></div>
+        <div><dt>Kas siap pakai</dt><dd className={health.availableCash < 0 ? 'text-danger' : ''}>{health.availableCash < 0 ? `Kurang ${rupiah(-health.availableCash)}` : rupiah(health.availableCash)}</dd></div>
+      </dl>
+    </section>
+    <div className="my-4"><FilterChips label="Tampilan laporan" options={['Sederhana', 'Lengkap']} value={reportMode} set={setReportMode}/>
+      <p className="subtitle">{reportMode === 'Sederhana' ? 'Laporan inti untuk dipantau setiap minggu.' : 'Semua laporan, termasuk Neraca.'}</p></div>
+    <section className="panel report-list" aria-label="Daftar laporan">
+      {reports.map(name => <button key={name} className="record" onClick={() => go(name)}><Tile name={reportIcons[name]} tone="violet"/><span className="record-text"><strong>{name}</strong><small>{reportInfo[name]?.text}</small></span><Icon name="chevron" size={16}/></button>)}
+    </section>
   </>
 }

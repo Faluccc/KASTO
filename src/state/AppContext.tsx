@@ -28,6 +28,8 @@ export function useKastoState() {
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('Semua')
+  /** Mode halaman Laporan: Sederhana (laporan inti) atau Lengkap (semua). */
+  const [reportMode, setReportMode] = useState('Sederhana')
   const [customerFilter, setCustomerFilter] = useState('')
   const [channelFilter, setChannelFilter] = useState('Semua')
   const [productFilter, setProductFilter] = useState('Semua')
@@ -101,7 +103,7 @@ export function useKastoState() {
 
   return {
     page, items, setItems, transactions, setTransactions, business, setBusiness, owner, setOwner, opening, setOpening, reserve, setReserve,
-    modal, setModal, notice, setNotice, undo, runUndo, doneUndoable, error, setError, query, setQuery, filter, setFilter, customerFilter, setCustomerFilter,
+    modal, setModal, notice, setNotice, undo, runUndo, doneUndoable, error, setError, query, setQuery, filter, setFilter, reportMode, setReportMode, customerFilter, setCustomerFilter,
     channelFilter, setChannelFilter, productFilter, setProductFilter, start, setStart, end, setEnd, recipes, setRecipes,
     orders, setOrders, partners, setPartners, online, setOnline, prefs, setPrefs,
     nav, loadSample, startEmpty, go, open, done, onForm, finance, greeting, matching, periodText,

@@ -55,6 +55,63 @@ export type ProfitAndLoss = ReturnType<typeof profitAndLoss>
 /** Margin dalam persen, atau null jika pembagi nol. */
 export const marginPct = (value: number, base: number) => (base ? (value / base) * 100 : null)
 
+/** Kategori untuk transaksi tanpa kategori. */
+export const UNCATEGORIZED = 'Tanpa kategori'
+const categoryOf = (t: Transaction) => t.category?.trim() || UNCATEGORIZED
+const isOperatingExpense = (t: Transaction) => t.type === 'Pengeluaran' && isOperation(t)
+
+/** Beban operasional per kategori, urut dari terbesar. Jumlahnya sama dengan `operatingExpensesOf`. */
+export function expensesByCategory(list: Transaction[]) {
+  const totals = new Map<string, number>()
+  list.filter(isOperatingExpense).forEach(t => totals.set(categoryOf(t), (totals.get(categoryOf(t)) || 0) + t.amount))
+  return [...totals.entries()].map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount)
+}
+
+/** Baris Laba Rugi yang bisa diketuk untuk melihat transaksi penyusunnya. `expense:<kategori>` untuk satu kategori beban. */
+export type PnlLine = 'salesRevenue' | 'cogs' | 'otherIncome' | 'operatingExpenses' | `expense:${string}`
+
+/** Transaksi penyusun satu baris Laba Rugi (drill-down). Jumlahnya sama dengan angka baris itu. */
+export function pnlLineTransactions(list: Transaction[], line: PnlLine): Transaction[] {
+  if (line === 'salesRevenue' || line === 'cogs') return list.filter(t => t.type === 'Penjualan')
+  if (line === 'otherIncome') return list.filter(t => t.type === 'Pemasukan' && t.flow !== 'financing')
+  if (line === 'operatingExpenses') return list.filter(isOperatingExpense)
+  const category = line.slice('expense:'.length)
+  return list.filter(t => isOperatingExpense(t) && categoryOf(t) === category)
+}
+
+/**
+ * Laba Rugi lengkap untuk laporan: setiap baris dibandingkan dengan periode lalu,
+ * margin kotor/bersih (dari pendapatan penjualan), dan beban per kategori.
+ */
+export function profitAndLossReport(current: Transaction[], previous: Transaction[]) {
+  const pnl = profitAndLoss(current), prev = profitAndLoss(previous)
+  const prevCategories = new Map(expensesByCategory(previous).map(c => [c.category, c.amount]))
+  const categories = expensesByCategory(current).map(c => ({ ...c, previous: prevCategories.get(c.category) ?? 0 }))
+  // Kategori yang hanya ada di periode lalu tetap ditampilkan agar penurunannya terlihat.
+  for (const [category, amount] of prevCategories) if (!categories.some(c => c.category === category)) categories.push({ category, amount: 0, previous: amount })
+  return {
+    pnl, previous: prev, change: compareValues(pnl, prev), categories,
+    grossMarginPct: marginPct(pnl.grossProfit, pnl.salesRevenue), previousGrossMarginPct: marginPct(prev.grossProfit, prev.salesRevenue),
+    netMarginPct: marginPct(pnl.netProfit, pnl.salesRevenue), previousNetMarginPct: marginPct(prev.netProfit, prev.salesRevenue),
+  }
+}
+
+const pct = (n: number) => `${Math.round(Math.abs(n))}%`
+
+/**
+ * Satu kalimat otomatis tentang kesehatan usaha, berdasarkan laba bersih dibanding periode lalu
+ * dan kas siap pakai. Dipakai di kartu Kesehatan Bisnis.
+ */
+export function healthSentence(netProfit: number, previousNetProfit: number, availableCash: number, salesRevenue: number) {
+  const cashNote = availableCash < 0 ? ' Kas siap pakai sedang kurang, tunda belanja yang belum mendesak.' : ''
+  if (!salesRevenue && !netProfit) return `Belum ada penjualan pada periode ini.${cashNote}`
+  if (netProfit < 0) return `Usaha rugi pada periode ini: biaya lebih besar dari laba kotor.${cashNote}`
+  if (previousNetProfit <= 0) return `Usaha untung pada periode ini${previousNetProfit < 0 ? ', setelah rugi pada periode lalu' : ''}.${cashNote}`
+  const change = ((netProfit - previousNetProfit) / previousNetProfit) * 100
+  if (Math.abs(change) < 1) return `Laba stabil dibanding periode lalu.${cashNote}`
+  return `Laba ${change > 0 ? 'naik' : 'turun'} ${pct(change)} dibanding periode lalu.${cashNote}`
+}
+
 // ---------- Perbandingan periode ----------
 
 /** Periode sebelumnya dengan panjang hari yang sama, berakhir sehari sebelum `start`. */
@@ -155,6 +212,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const previous = transactions.filter(t => t.date >= prevRange.start && t.date < start)
   const previousPnl = profitAndLoss(previous)
   const pnlChange = compareValues(pnl, previousPnl)
+  const pnlReport = profitAndLossReport(current, previous)
 
   // Saldo dan arus kas
   const cash = opening + sum(movements.filter(t => t.date <= now).map(cashEffect))
@@ -187,10 +245,16 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const liabilities = payableTotal + funding.loanBalance
   const netAssets = totalAssets - liabilities
 
+  // Kartu Kesehatan Bisnis di halaman Laporan
+  const health = {
+    netProfit: pnl.netProfit, netMarginPct: pnlReport.netMarginPct, availableCash,
+    sentence: healthSentence(pnl.netProfit, previousPnl.netProfit, availableCash, pnl.salesRevenue),
+  }
+
   return {
     inPeriod, current, movements, periodMovements,
     income, expenses,
-    sales, pnl, previousPnl, pnlChange, previous,
+    sales, pnl, previousPnl, pnlChange, pnlReport, previous, prevRange, health,
     // nama lama, dipertahankan untuk layar yang sudah ada
     cogs: pnl.cogs, operations: pnl.operatingExpenses, net: pnl.netProfit, previousNet: previousPnl.netProfit,
     cash, priorCash, operatingCash, capex, fcf,

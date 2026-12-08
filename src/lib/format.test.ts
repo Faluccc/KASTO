@@ -1,6 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compactRupiah, periodPresets } from './format.ts'
+import { compactRupiah, percentText, periodPresets } from './format.ts'
+
+test('percentText: satu desimal dengan koma, tanda pisah bila kosong', () => {
+  assert.equal(percentText(30.0712), '30,1%')
+  assert.equal(percentText(40), '40%')
+  assert.equal(percentText(null), '—')
+})
 
 test('periodPresets: rentang benar, termasuk pergantian tahun', () => {
   assert.deepEqual(periodPresets('2026-03-15'), [
