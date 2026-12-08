@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Transaction } from '../data.ts'
 import {
+  inventoryReport, qtyAsOf, stockMovesIn, unitsOut,
   equityAsOf,
   ageOf, agingItems, agingReport, NO_PARTY, totalOutstandingAsOf,
   spendingOfCategory, spendingReport,
@@ -461,5 +462,64 @@ describe('Neraca dan Perubahan Modal', () => {
     const h = computeFinance({ ...fixtureInput, items })
     assert.equal(h.balance.equity.stockDifference, 0)
     assert.equal(h.balance.equity.total, h.balance.equity.capital)
+  })
+})
+
+describe('Persediaan: perputaran dan stok lambat', () => {
+  const base = { type: 'Produk Jadi', category: 'Uji', unit: 'pcs', min: 0 }
+  // A: Mei keluar 4; Juni masuk 30, keluar 5 + 10, 5 kembali karena pembatalan (Koreksi). Sekarang 20.
+  const A = { ...base, id: 'A', name: 'A', qty: 20, cost: 1_000, moves: [
+    { date: '2026-06-25', delta: 5, note: 'Koreksi S9' }, { date: '2026-06-20', delta: -10, note: 'Penjualan' },
+    { date: '2026-06-10', delta: 30, note: 'Pembelian' }, { date: '2026-06-05', delta: -5, note: 'Penjualan' },
+    { date: '2026-05-15', delta: -4, note: 'Penjualan' },
+  ] }
+  // B: tidak pernah bergerak. C: habis dipakai di Juni.
+  const B = { ...base, id: 'B', name: 'B', type: 'Bahan Baku', qty: 50, cost: 2_000, moves: [] }
+  const C = { ...base, id: 'C', name: 'C', type: 'Bahan Baku', qty: 0, cost: 500, moves: [{ date: '2026-06-15', delta: -3, note: 'Pakai produksi' }] }
+  const inv = inventoryReport([A, B, C], START, END, previousPeriod(START, END))
+  const row = (id: string) => inv.rows.find(r => r.item.id === id)!
+  it('jumlah stok di masa lalu dihitung mundur dari riwayat pergerakan', () => {
+    assert.equal(qtyAsOf(A, '2026-05-31'), 0)
+    assert.equal(qtyAsOf(A, '2026-05-01'), 4)
+    assert.equal(qtyAsOf(A, END), 20)
+  })
+  it('unit keluar = pengurangan − stok kembali karena pembatalan', () => {
+    assert.equal(unitsOut(A, START, END), 10)
+    assert.equal(unitsOut(A, '2026-05-02', '2026-05-31'), 4)
+  })
+  it('perputaran = nilai keluar ÷ rata-rata nilai stok awal dan akhir', () => {
+    // Keluar: A 10 rb + C 1,5 rb. Rata-rata: A (0+20)/2 × 1.000 + B 100 rb + C (3+0)/2 × 500.
+    assert.equal(inv.outValue, 11_500)
+    assert.equal(inv.turnover, 11_500 / 110_750)
+    // Mei: A keluar 4 dari rata-rata (4+0)/2 × 1.000, B tetap 100 rb, C tetap 3 × 500.
+    assert.equal(inv.previousOutValue, 4_000)
+    assert.equal(inv.previousTurnover, 4_000 / 103_500)
+  })
+  it('perkiraan hari stok habis memakai laju keluar periode ini', () => {
+    assert.equal(Math.round(inv.daysCover!), Math.round(120_000 / (11_500 / 30)))
+    assert.equal(row('A').daysCover, 60)
+    assert.equal(row('B').daysCover, null)
+  })
+  it('stok lambat: masih ada tetapi tidak keluar, atau habis lebih dari 60 hari lagi', () => {
+    assert.equal(row('A').slow, false)
+    assert.equal(row('B').slow, true)
+    assert.equal(row('C').slow, false)
+    assert.deepEqual(inv.slow.map(r => r.item.id), ['B'])
+    assert.equal(inv.slowValue, 100_000)
+    assert.equal(row('B').lastOut, null)
+    assert.equal(row('A').lastOut, '2026-06-20')
+  })
+  it('nilai per jenis dan per item menjumlah ke total, urut dari nilai terbesar', () => {
+    assert.deepEqual(inv.rows.map(r => r.item.id), ['B', 'A', 'C'])
+    assert.equal(inv.types.reduce((a, t) => a + t.value, 0), inv.stockValue)
+    assert.equal(inv.types.reduce((a, t) => a + t.outValue, 0), inv.outValue)
+  })
+  it('tanpa stok sama sekali, perputaran dan hari stok tidak dihitung', () => {
+    const empty = inventoryReport([], START, END, previousPeriod(START, END))
+    assert.equal(empty.turnover, null)
+    assert.equal(empty.daysCover, null)
+  })
+  it('riwayat pergerakan periode ini, terbaru di atas', () => {
+    assert.deepEqual(stockMovesIn([A, C], START, END).map(m => m.date), ['2026-06-25', '2026-06-20', '2026-06-15', '2026-06-10', '2026-06-05'])
   })
 })

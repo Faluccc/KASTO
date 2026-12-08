@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { rupiah } from '../data'
 import { compactRupiah, monthLabel } from '../lib/format'
 import { useApp } from '../state/AppContext'
@@ -54,4 +54,16 @@ export function BarCompare({ title, rows }: { title: string; rows: BarRow[] }) {
       <span className="bar-track"><span className={`bar previous${r.previous < 0 ? ' negative' : ''}`} style={{ width: width(r.previous) }}/><span className="bar-value">{compactRupiah(r.previous)}</span></span>
     </div>)}</div>
   </figure>
+}
+
+/**
+ * Daftar yang menampilkan `limit` baris pertama, dengan tombol "Lihat semua" untuk membuka sisanya di tempat.
+ * `label` dipakai di tombol, misalnya "item" menjadi "Lihat semua item (12)".
+ */
+export function ShowMore<T>({ items, render, label, limit = 5 }: { items: T[]; render: (item: T, index: number) => ReactNode; label: string; limit?: number }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? items : items.slice(0, limit)
+  return <>{shown.map(render)}{items.length > limit && <button type="button" className="show-more" aria-expanded={all} onClick={() => setAll(!all)}>
+    {all ? 'Tampilkan lebih sedikit' : `Lihat semua ${label} (${items.length})`}<Icon name="chevron" size={16}/>
+  </button>}</>
 }

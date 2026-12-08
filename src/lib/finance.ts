@@ -387,6 +387,72 @@ export function fundingAsOf(transactions: Transaction[], asOf: string) {
   }
 }
 
+// ---------- Persediaan: perputaran dan stok lambat ----------
+
+/** Stok dianggap lambat bila, dengan laju keluar periode ini, baru habis setelah lebih dari sekian hari. */
+export const SLOW_DAYS = 60
+
+/** Jumlah stok item pada akhir hari `asOf`, dihitung mundur dari jumlah sekarang lewat riwayat pergerakan. */
+export const qtyAsOf = (item: Item, asOf: string) => item.qty - sum(item.moves.filter(m => m.date > asOf).map(m => m.delta))
+
+/**
+ * Unit keluar pada rentang `from`–`to`: semua pengurangan (terjual, dipakai produksi, rusak),
+ * dikurangi stok yang kembali karena pembatalan (pergerakan bertanda "Koreksi").
+ */
+export function unitsOut(item: Item, from: string, to: string) {
+  const moves = item.moves.filter(m => m.date >= from && m.date <= to)
+  const out = sum(moves.filter(m => m.delta < 0).map(m => -m.delta))
+  const returned = sum(moves.filter(m => m.delta > 0 && m.note.startsWith('Koreksi')).map(m => m.delta))
+  return Math.max(0, out - returned)
+}
+
+/** Perputaran stok pada satu rentang: nilai keluar ÷ rata-rata nilai stok (awal dan akhir rentang), dengan biaya per satuan saat ini. */
+function turnoverOf(items: Item[], from: string, to: string) {
+  const days = daysBetween(from, to) + 1
+  const rows = items.map(item => {
+    const opening = qtyAsOf(item, subDate(1, from)), closing = qtyAsOf(item, to)
+    const out = unitsOut(item, from, to)
+    return { item, out, outValue: out * item.cost, averageValue: ((opening + closing) / 2) * item.cost }
+  })
+  const outValue = sum(rows.map(r => r.outValue)), averageValue = sum(rows.map(r => r.averageValue))
+  return { days, rows, outValue, averageValue, turnover: averageValue > 0 ? outValue / averageValue : null }
+}
+
+/**
+ * Laporan Persediaan untuk periode `start`–`end`, dibanding periode `previous`.
+ * - turnover: berapa kali stok berputar pada periode (nilai keluar ÷ rata-rata nilai stok). null bila tidak ada stok.
+ * - daysCover: perkiraan hari sampai stok saat ini habis, dengan laju keluar periode ini. null bila tidak ada yang keluar.
+ * - slow: item yang masih ada stoknya tetapi tidak keluar pada periode ini, atau baru habis lebih dari SLOW_DAYS hari lagi.
+ */
+export function inventoryReport(items: Item[], start: string, end: string, previous: { start: string; end: string }) {
+  const cur = turnoverOf(items, start, end), prev = turnoverOf(items, previous.start, previous.end)
+  const stockValue = sum(items.map(i => i.qty * i.cost))
+  const coverOf = (qtyOrValue: number, outPerPeriod: number) => outPerPeriod > 0 ? qtyOrValue / (outPerPeriod / cur.days) : null
+  const rows = cur.rows.map((r, n) => {
+    const daysCover = coverOf(r.item.qty, r.out)
+    const lastOut = r.item.moves.filter(m => m.delta < 0 && m.date <= end).reduce<string | null>((a, m) => (!a || m.date > a ? m.date : a), null)
+    return {
+      item: r.item, value: r.item.qty * r.item.cost, out: r.out, outValue: r.outValue, previousOutValue: prev.rows[n].outValue,
+      daysCover, lastOut, slow: r.item.qty > 0 && (daysCover === null || daysCover > SLOW_DAYS), low: r.item.qty <= r.item.min,
+    }
+  }).sort((a, b) => b.value - a.value)
+  const slow = rows.filter(r => r.slow)
+  const typeNames = [...new Set(items.map(i => i.type))]
+  const types = typeNames.map(type => {
+    const list = rows.filter(r => r.item.type === type)
+    return { type, value: sum(list.map(r => r.value)), outValue: sum(list.map(r => r.outValue)), previousOutValue: sum(list.map(r => r.previousOutValue)) }
+  })
+  return {
+    stockValue, turnover: cur.turnover, previousTurnover: prev.turnover, outValue: cur.outValue, previousOutValue: prev.outValue,
+    daysCover: coverOf(stockValue, cur.outValue), rows, slow, slowValue: sum(slow.map(r => r.value)), types,
+  }
+}
+export type InventoryReport = ReturnType<typeof inventoryReport>
+
+/** Riwayat pergerakan stok pada rentang, terbaru di atas. */
+export const stockMovesIn = (items: Item[], from: string, to: string) =>
+  items.flatMap(i => i.moves.map(m => ({ ...m, item: i }))).filter(m => m.date >= from && m.date <= to).sort((a, b) => b.date.localeCompare(a.date))
+
 // ---------- Modal pemilik dan Neraca ----------
 
 /**
@@ -503,6 +569,8 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   // Persediaan
   const low = items.filter(i => i.qty <= i.min)
   const stockValue = sum(items.map(i => i.qty * i.cost))
+  const inventory = inventoryReport(items, start, end, prevRange)
+  const stockMoves = stockMovesIn(items, start, end)
 
   // Neraca hari ini: aset − kewajiban = aset bersih (ekuitas)
   const receivableTotal = totalOutstandingAsOf(receivables, now)
@@ -533,7 +601,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
     cogs: pnl.cogs, operations: pnl.operatingExpenses, net: pnl.netProfit, previousNet: previousPnl.netProfit,
     cash, priorCash, operatingCash, capex, fcf, cashFlow,
     receivables, payables, receivablesAtEnd, payablesAtEnd, aging, dueSoon, dueTotal, availableCash,
-    low, stockValue,
+    low, stockValue, inventory, stockMoves,
     receivableTotal, payableTotal, fixedAssets, funding, totalAssets, liabilities, netAssets,
     balance, previousCapital, capitalChange, previousCapitalChange,
   }

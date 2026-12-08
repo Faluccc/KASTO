@@ -268,6 +268,10 @@
   .tone-4 { @apply bg-warning; } .tone-5 { @apply bg-danger; } .tone-6 { @apply bg-success; }
   .balance-check { @apply mt-2 flex items-start gap-2 text-caption font-semibold text-ink-soft; }
   .balance-check svg { @apply mt-0.5 shrink-0 text-success; }
+  /* Tombol "Lihat semua" di bawah daftar yang dibatasi 5 baris */
+  .show-more { @apply flex min-h-11 w-full items-center justify-center gap-1 rounded-lg text-body font-semibold text-primary-text hover:bg-primary-subtle; }
+  .show-more svg { @apply rotate-90; }
+  .show-more[aria-expanded='true'] svg { @apply -rotate-90; }
   .bar-value { @apply shrink-0 text-caption text-muted tabular-nums; }
   .pnl-list { @apply px-3 pb-2; }
   .pnl-row { @apply grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-line py-2.5 text-left last:border-b-0; }
@@ -356,3 +360,4 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
