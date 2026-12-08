@@ -304,6 +304,56 @@ export const openItemsAsOf = (transactions: Transaction[], asOf: string, side: '
   transactions.filter(t => (side === 'receivable' ? isIn(t) : isOut(t)) && outstandingAsOf(t, asOf) > 0)
 export const totalOutstandingAsOf = (list: Transaction[], asOf: string) => sum(list.map(t => outstandingAsOf(t, asOf)))
 
+// ---------- Aging Piutang dan Utang ----------
+
+export type AgingBucket = 'current' | '1-30' | '31-60' | '60+'
+export const agingLabels: Record<AgingBucket, string> = { current: 'Belum jatuh tempo', '1-30': 'Lewat 1–30 hari', '31-60': 'Lewat 31–60 hari', '60+': 'Lewat lebih dari 60 hari' }
+export const NO_PARTY = 'Tanpa nama'
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00`) - Date.parse(`${from}T12:00:00`)) / 86400000)
+
+/**
+ * Umur satu tagihan per `asOf`: hari lewat jatuh tempo (negatif = belum jatuh tempo).
+ * Tanpa `dueDate`, jatuh tempo dianggap tanggal transaksi (tagihan langsung jatuh tempo), dan `fromDate` = true.
+ */
+export function ageOf(t: Transaction, asOf: string) {
+  const due = t.dueDate || t.date
+  const days = daysBetween(due, asOf)
+  const bucket: AgingBucket = days <= 0 ? 'current' : days <= 30 ? '1-30' : days <= 60 ? '31-60' : '60+'
+  return { due, days, bucket, fromDate: !t.dueDate }
+}
+
+/**
+ * Aging piutang (side 'receivable') atau utang ('payable') per tanggal `asOf`.
+ * - buckets: belum jatuh tempo, 1–30, 31–60, >60 hari, dengan jumlah tagihan.
+ * - parties: total per pelanggan/supplier, urut terbesar, dengan tagihan tertua.
+ * - items: semua tagihan terbuka, urut dari yang paling lama lewat jatuh tempo.
+ * Jumlah bucket = jumlah pihak = total sisa tagihan.
+ */
+export function agingReport(transactions: Transaction[], asOf: string, side: 'receivable' | 'payable') {
+  const items = openItemsAsOf(transactions, asOf, side)
+    .map(t => ({ t, amount: outstandingAsOf(t, asOf), ...ageOf(t, asOf) }))
+    .sort((a, b) => b.days - a.days)
+  const total = sum(items.map(i => i.amount))
+  const buckets = (Object.keys(agingLabels) as AgingBucket[]).map(key => {
+    const inBucket = items.filter(i => i.bucket === key)
+    return { key, label: agingLabels[key], amount: sum(inBucket.map(i => i.amount)), count: inBucket.length }
+  })
+  const partyMap = new Map<string, { amount: number; count: number; oldestDays: number }>()
+  items.forEach(i => {
+    const name = i.t.party?.trim() || NO_PARTY, row = partyMap.get(name) || { amount: 0, count: 0, oldestDays: -Infinity }
+    partyMap.set(name, { amount: row.amount + i.amount, count: row.count + 1, oldestDays: Math.max(row.oldestDays, i.days) })
+  })
+  const parties = [...partyMap.entries()].map(([party, r]) => ({ party, ...r })).sort((a, b) => b.amount - a.amount)
+  const overdue = total - buckets[0].amount
+  return { asOf, total, overdue, overduePct: marginPct(overdue, total), buckets, parties, items }
+}
+export type AgingReport = ReturnType<typeof agingReport>
+
+/** Tagihan terbuka untuk drill-down aging: per kelompok umur atau per pihak. */
+export const agingItems = (report: AgingReport, filter: { bucket?: AgingBucket; party?: string }) =>
+  report.items.filter(i => (!filter.bucket || i.bucket === filter.bucket) && (!filter.party || (i.t.party?.trim() || NO_PARTY) === filter.party))
+
 // ---------- Neraca ----------
 
 /** Aset tetap tercatat: nilai belanja aset (capex) sampai `asOf`. Belum ada penyusutan. */
@@ -385,6 +435,11 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const payables = openItemsAsOf(transactions, now, 'payable')
   const receivablesAtEnd = openItemsAsOf(transactions, end, 'receivable')
   const payablesAtEnd = openItemsAsOf(transactions, end, 'payable')
+  // Aging per akhir periode, dan pembanding per akhir periode lalu
+  const aging = {
+    receivable: agingReport(transactions, end, 'receivable'), payable: agingReport(transactions, end, 'payable'),
+    previousReceivable: agingReport(transactions, prevRange.end, 'receivable'), previousPayable: agingReport(transactions, prevRange.end, 'payable'),
+  }
 
   // Kas Siap Pakai = saldo kas − tagihan (≤ 30 hari ke depan atau tanpa jatuh tempo) − cadangan
   const dueSoon = payables.filter(t => !t.dueDate || t.dueDate <= subDate(-30, now))
@@ -417,7 +472,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
     // nama lama, dipertahankan untuk layar yang sudah ada
     cogs: pnl.cogs, operations: pnl.operatingExpenses, net: pnl.netProfit, previousNet: previousPnl.netProfit,
     cash, priorCash, operatingCash, capex, fcf, cashFlow,
-    receivables, payables, receivablesAtEnd, payablesAtEnd, dueSoon, dueTotal, availableCash,
+    receivables, payables, receivablesAtEnd, payablesAtEnd, aging, dueSoon, dueTotal, availableCash,
     low, stockValue,
     receivableTotal, payableTotal, fixedAssets, funding, totalAssets, liabilities, netAssets,
   }

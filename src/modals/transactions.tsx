@@ -2,8 +2,9 @@ import { rupiah, today, type Funding, type Transaction } from '../data'
 import { Icon } from '../components/Icon'
 import { Badge, Btn, DangerZone, Field, Tile } from '../components/ui'
 import { Commerce } from '../forms/Commerce'
-import { cashGroupLabels, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfProduct, spendingOfCategory, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
+import { agingItems, agingLabels, cashGroupLabels, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfProduct, spendingOfCategory, type AgingBucket, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
 import { TxList } from '../components/lists'
+import { AgingList } from '../screens/reports/Aging'
 import { monthLabel, periodPresets, units } from '../lib/format'
 import { averageCost, moveItem as move } from '../lib/stock'
 import { txIcon } from '../navigation'
@@ -23,6 +24,14 @@ export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, 
     {dueSoon.length > 0 && <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Lihat tagihan ({dueSoon.length})</summary>{dueSoon.map(t => <button type="button" className="record" key={t.id} onClick={() => open('transaction', t.id)}><span className="record-text"><strong>{t.title}</strong><small>{t.dueDate ? `Jatuh tempo ${monthLabel(t.dueDate, true)}` : 'Belum ada tanggal; disisihkan untuk berjaga-jaga'}</small></span><strong>{rupiah(t.amount - paid(t))}</strong><Icon name="chevron" size={16}/></button>)}</details>}
     <Field label="Atur cadangan operasional (Rp)"><input name="reserve" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" required defaultValue={reserve}/></Field>
   </>, (_, n) => { setReserve(n('reserve')); done('Cadangan operasional diperbarui.') }, 'Simpan Cadangan')]
+  if (kind === 'drill' && id && (id.startsWith('aging:') || id.startsWith('party:'))) {
+    // Drill-down Piutang/Utang: tagihan terbuka per umur atau per pihak (agingItems di finance.ts).
+    const [by, side, ...rest] = id.split(':'), value = rest.join(':')
+    const report = side === 'receivable' ? finance.aging.receivable : finance.aging.payable
+    const list = by === 'aging' ? agingItems(report, { bucket: value as AgingBucket }) : agingItems(report, { party: value })
+    const title = by === 'aging' ? `${side === 'receivable' ? 'Piutang' : 'Utang'}: ${agingLabels[value as AgingBucket]}` : value
+    return [title, <><div className="detail-row"><span>{list.length} tagihan, sisa</span><strong>{rupiah(list.reduce((a, i) => a + i.amount, 0))}</strong></div><AgingList items={list} empty="Tagihan yang masih terbuka ada di kelompok umur lain."/></>]
+  }
   if (kind === 'drill' && id?.startsWith('spend:')) {
     // Drill-down Pengeluaran per Kategori (spendingOfCategory di finance.ts).
     const category = id.slice(6)

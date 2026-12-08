@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Transaction } from '../data.ts'
 import {
+  ageOf, agingItems, agingReport, NO_PARTY, totalOutstandingAsOf,
   spendingOfCategory, spendingReport,
   NO_PRODUCT, productProfitReport, saleShares, salesOfProduct,
   accountOf, cashFlowReport, cashLineMovements, UNRECORDED_ACCOUNT,
@@ -361,5 +362,53 @@ describe('Pengeluaran per Kategori (Fase 4 butir 4)', () => {
   })
   it('drill-down setiap kategori menjumlah ke kategori itu', () => {
     for (const r of s.rows) assert.equal(spendingOfCategory(f.current, r.category).reduce((a, t) => a + t.amount, 0), r.amount)
+  })
+})
+describe('Aging Piutang dan Utang', () => {
+  const r = f.aging.receivable, p = f.aging.payable
+  it('umur dihitung dari jatuh tempo; tanpa jatuh tempo dihitung dari tanggal transaksi', () => {
+    assert.deepEqual(ageOf(byId('S2'), END), { due: '2026-05-20', days: 41, bucket: '31-60', fromDate: true })
+    assert.deepEqual(ageOf(byId('P1'), END), { due: '2026-07-15', days: -15, bucket: 'current', fromDate: false })
+    assert.equal(ageOf({ ...byId('P1'), dueDate: '2026-06-30' }, END).bucket, 'current')
+    assert.equal(ageOf({ ...byId('P1'), dueDate: '2026-06-29' }, END).bucket, '1-30')
+    assert.equal(ageOf({ ...byId('P1'), dueDate: '2026-05-31' }, END).bucket, '1-30')
+    assert.equal(ageOf({ ...byId('P1'), dueDate: '2026-05-30' }, END).bucket, '31-60')
+    assert.equal(ageOf({ ...byId('P1'), dueDate: '2026-04-30' }, END).bucket, '60+')
+  })
+  it('piutang per akhir periode: S2 sisa 200 rb, lewat 31–60 hari', () => {
+    assert.equal(r.total, 200_000)
+    assert.equal(r.overdue, 200_000)
+    assert.equal(r.overduePct, 100)
+    assert.deepEqual(r.buckets.map(b => [b.key, b.amount, b.count]), [['current', 0, 0], ['1-30', 0, 0], ['31-60', 200_000, 1], ['60+', 0, 0]])
+  })
+  it('utang per akhir periode: P2 lewat 51 hari dulu, lalu P1 belum jatuh tempo', () => {
+    assert.equal(p.total, 900_000)
+    assert.equal(p.overdue, 600_000)
+    assert.deepEqual(p.items.map(i => [i.t.id, i.days, i.amount]), [['P2', 51, 600_000], ['P1', -15, 300_000]])
+  })
+  it('jumlah bucket = jumlah per pihak = total = sisa tagihan laporan', () => {
+    for (const [rep, list] of [[r, f.receivablesAtEnd], [p, f.payablesAtEnd]] as const) {
+      const bucketSum = rep.buckets.reduce((a, b) => a + b.amount, 0)
+      const partySum = rep.parties.reduce((a, b) => a + b.amount, 0)
+      assert.equal(bucketSum, rep.total)
+      assert.equal(partySum, rep.total)
+      assert.equal(rep.total, totalOutstandingAsOf(list, END))
+    }
+  })
+  it('tanpa nama pihak dikumpulkan sebagai Tanpa nama, dengan tagihan tertua', () => {
+    assert.deepEqual(p.parties, [{ party: NO_PARTY, amount: 900_000, count: 2, oldestDays: 51 }])
+    const named = agingReport([{ ...byId('P2'), party: ' Toko A ' }, byId('P1')], END, 'payable')
+    assert.deepEqual(named.parties.map(x => x.party), ['Toko A', NO_PARTY])
+  })
+  it('pembanding per akhir periode lalu memakai sisa saat itu', () => {
+    assert.equal(f.aging.previousReceivable.total, 300_000)
+    assert.equal(f.aging.previousReceivable.items[0].bucket, '1-30')
+    assert.equal(f.aging.previousPayable.total, 600_000)
+    assert.equal(f.aging.previousPayable.items[0].days, 21)
+  })
+  it('drill-down per bucket dan per pihak menjumlah ke barisnya', () => {
+    for (const b of p.buckets) assert.equal(agingItems(p, { bucket: b.key }).reduce((a, i) => a + i.amount, 0), b.amount)
+    assert.equal(agingItems(p, { party: NO_PARTY }).length, 2)
+    assert.equal(agingItems(p, { party: 'Lain' }).length, 0)
   })
 })
