@@ -6,7 +6,16 @@ Aplikasi Android (web app mobile-first, lebar maks 480px) untuk UMKM Indonesia: 
 
 ## Stack
 React + TypeScript + Vite + Tailwind CSS v4 (token di `@theme` pada `src/index.css`).
-File utama: `src/App.tsx` (hampir seluruh UI dan logika), `src/data.ts` (tipe, data demo, `rupiah()`, `today()`), `src/index.css` (komponen berbasis `@layer components`).
+Struktur:
+- `src/App.tsx`: kerangka saja (top bar, layar aktif, navigasi bawah, modal, toast).
+- `src/state/AppContext.tsx`: semua state, aksi `go`/`open`/`done`, dan `finance` (hasil `computeFinance`). Ambil lewat `useApp()`.
+- `src/lib/finance.ts`: semua perhitungan keuangan sebagai fungsi murni. `src/lib/stock.ts`: pergerakan stok dan biaya rata-rata. `src/lib/format.ts`: format tanggal/angka.
+- `src/screens/`: satu file per layar; `src/screens/reports/`: satu file per laporan (`ReportPage` memilihnya).
+- `src/modals/`: modal per kelompok; `modals/index.tsx` memilih berdasarkan `modal.kind`.
+- `src/components/`: `Icon`, komponen dasar (`ui.tsx`), dan blok daftar (`lists.tsx`). `src/charts/`, `src/forms/`, `src/navigation.ts` (menu dan nama laporan).
+- `src/data.ts`: tipe, data demo, `rupiah()`, `today()`. `src/index.css`: token `@theme` dan komponen `@layer components`.
+
+Perintah: `pnpm build`, `pnpm typecheck` (Node 22 dan pnpm 10 via corepack).
 
 ## Aturan
 - Bahasa UI: Bahasa Indonesia, nada ramah dan sederhana. Pengguna adalah pemilik UMKM, bukan akuntan.
