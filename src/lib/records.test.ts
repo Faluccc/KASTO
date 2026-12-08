@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Item, Order, Recipe, Transaction } from '../data.ts'
-import { itemDeleteBlocker, itemUsage, itemsWithoutOrder, itemsWithoutTransaction, newProduct, nextSku, reinsert, restoreItems } from './records.ts'
+import { itemDeleteBlocker, itemUsage, knownUnits, nameTaken, newMaterial, itemsWithoutOrder, itemsWithoutTransaction, newProduct, nextSku, reinsert, restoreItems } from './records.ts'
 import { averageCost, moveItem } from './stock.ts'
 
 const item = (id: string, qty: number, cost: number, type = 'Bahan Baku'): Item => ({ id, name: id, type, category: 'Uji', unit: 'kg', qty, min: 0, cost, moves: [] })
@@ -20,6 +20,23 @@ describe('Produk baru', () => {
   it('produksi pertama mengisi biaya rata-rata produk baru', () => {
     const p = newProduct([], { name: 'Stik Keju', unit: 'pcs' })
     assert.equal(averageCost(p, 40, 200000), 5000)
+  })
+})
+
+describe('Bahan baku baru', () => {
+  it('memakai nama, satuan, dan harga yang diisi sendiri', () => {
+    const b = newMaterial([item('B01', 0, 0), item('B02', 0, 0)], { name: 'Keju Cheddar', unit: 'gram', cost: 120 })
+    assert.deepEqual([b.id, b.type, b.unit, b.cost, b.qty, b.moves.length], ['B03', 'Bahan Baku', 'gram', 120, 0, 0])
+  })
+  it('stok awal dicatat sebagai pergerakan', () => {
+    const b = newMaterial([], { name: 'Tepung', unit: 'kg', cost: 14000, qty: 5 }, '2026-12-09')
+    assert.deepEqual([b.qty, b.moves[0]], [5, { date: '2026-12-09', delta: 5, note: 'Stok awal' }])
+  })
+  it('nama yang sama tidak dibedakan huruf besar/kecil', () => {
+    assert.equal(nameTaken([{ ...item('B01', 0, 0), name: 'Gula Pasir' }], ' gula pasir '), true)
+  })
+  it('saran satuan dari preferensi dan item yang ada, tanpa duplikat', () => {
+    assert.deepEqual(knownUnits([{ ...item('B01', 0, 0), unit: 'gram' }, item('B02', 0, 0)], 'pcs, kg'), ['pcs', 'kg', 'gram'])
   })
 })
 

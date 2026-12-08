@@ -32,6 +32,7 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
 - Aksi berisiko yang bisa dibalik memakai `doneUndoable(teks, revert)` agar toast menampilkan **Urungkan**.
 - Hapus: efek ke stok dihitung di `src/lib/records.ts` (teruji di `records.test.ts`). Pembelian yang barangnya sudah terpakai, produksi yang hasilnya sudah terjual, dan item yang sudah tercatat di transaksi/produksi tidak bisa dihapus; layar menjelaskan alasannya.
 - Produk baru (jenis makanan baru) dibuat bersama resepnya lewat pilihan **+ Produk baru…** di form Resep atau Catat Produksi, atau tombol **Produk Baru** di layar Produksi. SKU otomatis (`nextSku`), stok awal 0.
+- Bahan baku baru dibuat sendiri dari form resep lewat **+ Bahan baru…** (nama, satuan, harga per satuan, stok yang sudah ada), tanpa daftar bawaan (`newMaterial`). Satuan selalu isian bebas (`UnitInput`) dengan saran dari preferensi dan item yang ada (`knownUnits`), bukan `<select>` tetap. Di Tambah Item, SKU dan kategori opsional.
 - Tombol kembali Android: lembar ditutup dulu, lalu kembali ke Beranda (sudah ditangani di `AppContext`).
 - Istilah keuangan dijelaskan lewat `Term` (ikon i) dengan teks di `src/glossary.ts`.
 

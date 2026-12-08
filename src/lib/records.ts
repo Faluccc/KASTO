@@ -1,4 +1,4 @@
-import type { Item, Order, Recipe, Transaction } from '../data.ts'
+import { today, type Item, type Order, type Recipe, type Transaction } from '../data.ts'
 import { moveItem } from './stock.ts'
 
 // Menambah produk baru dan menghapus catatan (transaksi, produksi, item) beserta efeknya ke stok.
@@ -16,6 +16,21 @@ export function nextSku(items: Item[], prefix: string) {
 export function newProduct(items: Item[], fields: { name: string; unit: string; price?: number; category?: string }): Item {
   return { id: nextSku(items, 'P'), name: fields.name, type: 'Produk Jadi', category: fields.category || 'Produk', unit: fields.unit, qty: 0, min: 0, cost: 0, ...(fields.price ? { price: fields.price } : {}), moves: [] }
 }
+
+/**
+ * Bahan baku baru yang diisi sendiri (nama, satuan bebas, harga per satuan, stok awal opsional).
+ * `items` harus memuat juga bahan baru yang belum disimpan di form yang sama, agar SKU tidak bentrok.
+ */
+export function newMaterial(items: Item[], fields: { name: string; unit: string; cost: number; qty?: number; category?: string }, date = today()): Item {
+  const qty = fields.qty && fields.qty > 0 ? fields.qty : 0
+  return { id: nextSku(items, 'B'), name: fields.name.trim(), type: 'Bahan Baku', category: fields.category || 'Bahan', unit: fields.unit.trim(), qty, min: 0, cost: Math.max(0, fields.cost), moves: qty ? [{ date, delta: qty, note: 'Stok awal' }] : [] }
+}
+
+/** Nama sudah dipakai item lain (tanpa beda huruf besar/kecil dan spasi di ujung). */
+export const nameTaken = (items: Item[], name: string) => items.some(i => i.name.trim().toLocaleLowerCase('id') === name.trim().toLocaleLowerCase('id'))
+
+/** Satuan yang dikenal: dari preferensi dan dari item yang sudah ada, tanpa duplikat. Dipakai sebagai saran, bukan batasan. */
+export const knownUnits = (items: Item[], prefs: string) => [...new Set([...prefs.split(','), ...items.map(i => i.unit)].map(u => u.trim()).filter(Boolean))]
 
 /** Baris barang dari transaksi (rincian, atau item tunggal pada data lama). */
 export function stockLines(t: Transaction) {

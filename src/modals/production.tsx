@@ -3,6 +3,7 @@ import { Btn, DangerZone, Field, Tile } from '../components/ui'
 import { ProductionForm } from '../forms/ProductionForm'
 import { NEW_PRODUCT, RecipeForm } from '../forms/RecipeForm'
 import { sum, units } from '../lib/format'
+import { knownUnits } from '../lib/records'
 import { averageCost, moveItem as move } from '../lib/stock'
 import type { ModalBuilder } from './helpers'
 
@@ -10,17 +11,19 @@ import type { ModalBuilder } from './helpers'
 export const productionModals: ModalBuilder = (app, { kind, id }, { form, row }) => {
   const { items, recipes, orders, prefs, go, open, done, setModal, setError, setNotice, setItems, setRecipes, setOrders } = app
   const order = orders.find(o => o.id === id)
-  const unitList = prefs.units.split(',').map(x => x.trim()).filter(Boolean)
+  const unitList = knownUnits(items, prefs.units)
   // 'recipe' = Tambah/Ubah Resep dari layar Produksi. 'recipe-for' = dari form Catat Produksi (id = produk, kosong = produk baru),
   // lalu kembali ke Catat Produksi dengan produk itu terpilih.
   // 'product-new' = tombol Produk Baru di layar Produksi.
   if (kind === 'recipe' || kind === 'recipe-for' || kind === 'product-new') {
     const initial = kind === 'recipe' ? recipes.find(r => r.id === id) : undefined
     const preset = kind === 'product-new' ? NEW_PRODUCT : kind === 'recipe-for' ? id || NEW_PRODUCT : undefined
-    return [initial ? 'Ubah Resep' : preset === NEW_PRODUCT ? 'Tambah Produk Baru' : 'Tambah Resep', <><RecipeForm initial={initial} items={items} units={unitList} product={preset} cancel={() => kind === 'recipe-for' ? open('production', id) : setModal(null)} save={(r, product) => {
-      if (product) setItems(prev => [...prev, product])
+    return [initial ? 'Ubah Resep' : preset === NEW_PRODUCT ? 'Tambah Produk Baru' : 'Tambah Resep', <><RecipeForm initial={initial} items={items} units={unitList} product={preset} cancel={() => kind === 'recipe-for' ? open('production', id) : setModal(null)} save={(r, product, materials = []) => {
+      const added = [...materials, ...(product ? [product] : [])]
+      if (added.length) setItems(prev => [...prev, ...added])
       setRecipes(prev => initial ? prev.map(a => a.id === initial.id ? r : a) : [...prev, r])
-      const text = product ? `Produk ${product.name} dan resepnya tersimpan.` : 'Resep berhasil disimpan.'
+      const extra = materials.length ? ` ${materials.length} bahan baru masuk ke Stok.` : ''
+      const text = (product ? `Produk ${product.name} dan resepnya tersimpan.` : 'Resep berhasil disimpan.') + extra
       if (kind === 'recipe-for') { open('production', r.product); setNotice(text) } else done(text)
     }}/>{initial && <DangerZone text="Resep dihapus dari daftar. Riwayat produksi yang sudah ada tetap tersimpan."><Btn danger onClick={() => open('delete', `recipe:${initial.id}`)}>Hapus Resep</Btn></DangerZone>}</>]
   }
