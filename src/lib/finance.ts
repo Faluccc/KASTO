@@ -2,12 +2,13 @@ import { today, type Item, type Transaction } from '../data.ts'
 import { subDate, sum } from './format.ts'
 
 // Fungsi murni untuk semua angka keuangan KASTO. Tidak ada React di sini.
+// Tes: src/lib/finance.test.ts (jalankan `pnpm test`).
 
 export const isIn = (t: Transaction) => ['Penjualan', 'Pemasukan'].includes(t.type)
 export const isOut = (t: Transaction) => ['Pembelian', 'Pengeluaran'].includes(t.type)
 /** Jumlah yang sudah dibayar. Tanpa field `paid`, transaksi dianggap lunas. */
 export const paid = (t: Transaction) => t.paid ?? t.amount
-/** Sisa tagihan (piutang atau utang) satu transaksi. */
+/** Sisa tagihan (piutang atau utang) satu transaksi hari ini, dengan semua pembayaran tercatat. */
 export const outstanding = (t: Transaction) => t.amount - paid(t)
 
 /**
@@ -27,12 +28,77 @@ export const cashEffect = (t: Transaction) => (isIn(t) ? paid(t) : isOut(t) ? -p
 
 const isOperation = (t: Transaction) => !t.flow || t.flow === 'operation'
 
-/** Pendapatan untuk Laba Rugi: semua transaksi masuk kecuali pendanaan, nilai penuh (bukan kas). */
-export const revenueOf = (list: Transaction[]) => sum(list.filter(t => isIn(t) && t.flow !== 'financing').map(t => t.amount))
+// ---------- Laba Rugi ----------
+
 /** HPP: dari biaya pokok yang tersimpan di transaksi Penjualan. */
 export const cogsOf = (list: Transaction[]) => sum(list.filter(t => t.type === 'Penjualan').map(t => t.cost || 0))
 /** Beban operasional: Pengeluaran dengan kelompok arus kas operasi. */
 export const operatingExpensesOf = (list: Transaction[]) => sum(list.filter(t => t.type === 'Pengeluaran' && isOperation(t)).map(t => t.amount))
+
+/**
+ * Laba Rugi dari daftar transaksi (basis transaksi, bukan basis kas).
+ * - Pendapatan penjualan: hanya Penjualan. HPP hanya punya pasangan di sini, jadi laba kotor = penjualan − HPP.
+ * - Pendapatan lain: Pemasukan selain pendanaan (misalnya jasa). Tidak ikut laba kotor, tapi ikut laba bersih.
+ * - Pendanaan (modal/pinjaman) bukan pendapatan. Belanja aset bukan beban.
+ */
+export function profitAndLoss(list: Transaction[]) {
+  const salesRevenue = sum(list.filter(t => t.type === 'Penjualan').map(t => t.amount))
+  const otherIncome = sum(list.filter(t => t.type === 'Pemasukan' && t.flow !== 'financing').map(t => t.amount))
+  const cogs = cogsOf(list)
+  const grossProfit = salesRevenue - cogs
+  const operatingExpenses = operatingExpensesOf(list)
+  const netProfit = grossProfit + otherIncome - operatingExpenses
+  return { salesRevenue, otherIncome, totalRevenue: salesRevenue + otherIncome, cogs, grossProfit, operatingExpenses, netProfit }
+}
+export type ProfitAndLoss = ReturnType<typeof profitAndLoss>
+
+/** Margin dalam persen, atau null jika pembagi nol. */
+export const marginPct = (value: number, base: number) => (base ? (value / base) * 100 : null)
+
+// ---------- Perbandingan periode ----------
+
+/** Periode sebelumnya dengan panjang hari yang sama, berakhir sehari sebelum `start`. */
+export function previousPeriod(start: string, end: string) {
+  const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1
+  return { start: subDate(days, start), end: subDate(1, start), days }
+}
+
+export type Change = { current: number; previous: number; change: number; changePct: number | null }
+/** Bandingkan setiap angka di `current` dengan `previous`. changePct relatif terhadap |previous|, null jika previous nol. */
+export function compareValues<K extends string>(current: Record<K, number>, previous: Record<K, number>) {
+  const result = {} as Record<K, Change>
+  for (const key of Object.keys(current) as K[]) {
+    const cur = current[key], prev = previous[key]
+    result[key] = { current: cur, previous: prev, change: cur - prev, changePct: prev ? ((cur - prev) / Math.abs(prev)) * 100 : null }
+  }
+  return result
+}
+
+/** Persentase perubahan terhadap periode lalu, misalnya "+12%" atau "−5%". */
+export const periodChange = (amount: number, base: number, fmt: (n: number) => string) =>
+  base ? `${amount >= base ? '+' : '−'}${fmt(Math.abs((amount - base) / base) * 100)}%` : '—'
+
+// ---------- Piutang dan Utang (posisi per tanggal) ----------
+
+/** Total yang sudah dibayar sampai tanggal `asOf` (termasuk). */
+export const paidAsOf = (t: Transaction, asOf: string) => sum(cashMovements(t).filter(m => m.date <= asOf).map(paid))
+/** Sisa tagihan per tanggal `asOf`. Transaksi setelah `asOf` belum ada, jadi nol. */
+export const outstandingAsOf = (t: Transaction, asOf: string) => (t.date > asOf ? 0 : t.amount - paidAsOf(t, asOf))
+/**
+ * Semua tagihan yang masih terbuka per tanggal `asOf`, dari tanggal transaksi berapa pun.
+ * 'receivable' = piutang (uang masuk yang belum diterima), 'payable' = utang.
+ */
+export const openItemsAsOf = (transactions: Transaction[], asOf: string, side: 'receivable' | 'payable') =>
+  transactions.filter(t => (side === 'receivable' ? isIn(t) : isOut(t)) && outstandingAsOf(t, asOf) > 0)
+export const totalOutstandingAsOf = (list: Transaction[], asOf: string) => sum(list.map(t => outstandingAsOf(t, asOf)))
+
+// ---------- Neraca ----------
+
+/** Aset tetap tercatat: nilai belanja aset (capex) sampai `asOf`. Belum ada penyusutan. */
+export const fixedAssetsAsOf = (transactions: Transaction[], asOf: string) =>
+  sum(transactions.filter(t => t.flow === 'capex' && isOut(t) && t.date <= asOf).map(t => t.amount))
+
+// ---------- Ringkasan untuk aplikasi ----------
 
 export type FinanceInput = {
   transactions: Transaction[]
@@ -55,12 +121,13 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const income = sum(periodMovements.filter(isIn).map(paid))
   const expenses = sum(periodMovements.filter(isOut).map(paid))
 
-  // Laba Rugi (basis transaksi)
+  // Laba Rugi (basis transaksi) dan pembandingnya
   const sales = current.filter(t => t.type === 'Penjualan')
-  const revenue = revenueOf(current)
-  const cogs = cogsOf(current)
-  const operations = operatingExpensesOf(current)
-  const net = revenue - cogs - operations
+  const pnl = profitAndLoss(current)
+  const prevRange = previousPeriod(start, end)
+  const previous = transactions.filter(t => t.date >= prevRange.start && t.date < start)
+  const previousPnl = profitAndLoss(previous)
+  const pnlChange = compareValues(pnl, previousPnl)
 
   // Saldo dan arus kas
   const cash = opening + sum(movements.filter(t => t.date <= now).map(cashEffect))
@@ -69,37 +136,40 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const capex = sum(periodMovements.filter(t => t.flow === 'capex' && isOut(t)).map(paid))
   const fcf = operatingCash - capex
 
-  // Piutang, utang, dan Kas Siap Pakai
-  const receivables = transactions.filter(t => isIn(t) && paid(t) < t.amount)
-  const payables = transactions.filter(t => isOut(t) && paid(t) < t.amount)
-  const dueSoon = payables.filter(t => t.date <= now && (!t.dueDate || t.dueDate <= subDate(-30, now)))
-  const dueTotal = sum(dueSoon.map(outstanding))
+  // Piutang dan utang: hari ini (Neraca, Kas Siap Pakai) dan per akhir periode (laporan Piutang/Utang)
+  const receivables = openItemsAsOf(transactions, now, 'receivable')
+  const payables = openItemsAsOf(transactions, now, 'payable')
+  const receivablesAtEnd = openItemsAsOf(transactions, end, 'receivable')
+  const payablesAtEnd = openItemsAsOf(transactions, end, 'payable')
+
+  // Kas Siap Pakai = saldo kas − tagihan (≤ 30 hari ke depan atau tanpa jatuh tempo) − cadangan
+  const dueSoon = payables.filter(t => !t.dueDate || t.dueDate <= subDate(-30, now))
+  const dueTotal = totalOutstandingAsOf(dueSoon, now)
   const availableCash = cash - dueTotal - reserve
 
   // Persediaan
   const low = items.filter(i => i.qty <= i.min)
   const stockValue = sum(items.map(i => i.qty * i.cost))
 
-  // Periode sebelumnya dengan panjang yang sama
-  const periodDays = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1
-  const previous = transactions.filter(t => t.date >= subDate(periodDays, start) && t.date < start)
-  const previousNet = revenueOf(previous) - operatingExpensesOf(previous) - cogsOf(previous)
+  // Neraca hari ini (tanpa pinjaman dan modal; lihat catatan Fase 1)
+  const receivableTotal = totalOutstandingAsOf(receivables, now)
+  const payableTotal = totalOutstandingAsOf(payables, now)
+  const fixedAssets = fixedAssetsAsOf(transactions, now)
+  const netAssets = cash + stockValue + receivableTotal + fixedAssets - payableTotal
 
   return {
     inPeriod, current, movements, periodMovements,
     income, expenses,
-    sales, revenue, cogs, operations, net,
+    sales, pnl, previousPnl, pnlChange, previous,
+    // nama lama, dipertahankan untuk layar yang sudah ada
+    cogs: pnl.cogs, operations: pnl.operatingExpenses, net: pnl.netProfit, previousNet: previousPnl.netProfit,
     cash, priorCash, operatingCash, capex, fcf,
-    receivables, payables, dueSoon, dueTotal, availableCash,
+    receivables, payables, receivablesAtEnd, payablesAtEnd, dueSoon, dueTotal, availableCash,
     low, stockValue,
-    periodDays, previous, previousNet,
+    receivableTotal, payableTotal, fixedAssets, netAssets,
   }
 }
 export type Finance = ReturnType<typeof computeFinance>
-
-/** Persentase perubahan terhadap periode lalu, misalnya "+12%" atau "−5%". */
-export const periodChange = (amount: number, base: number, fmt: (n: number) => string) =>
-  base ? `${amount >= base ? '+' : '−'}${fmt(Math.abs((amount - base) / base) * 100)}%` : '—'
 
 /** Total nilai penjualan per kunci (pelanggan, saluran, tanggal), urut terbesar. */
 export const salesBy = (sales: Transaction[], key: (t: Transaction) => string) => {

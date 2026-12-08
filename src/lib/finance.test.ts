@@ -1,0 +1,149 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import type { Transaction } from '../data.ts'
+import {
+  cashMovements, compareValues, computeFinance, fixedAssetsAsOf, marginPct, openItemsAsOf, outstandingAsOf,
+  paidAsOf, periodChange, previousPeriod, profitAndLoss,
+} from './finance.ts'
+import { END, fixtureInput, fixtureTransactions, NOW, RESERVE, START } from './finance.fixture.ts'
+import { averageCost, moveItem } from './stock.ts'
+
+const f = computeFinance(fixtureInput)
+const byId = (id: string) => fixtureTransactions.find(t => t.id === id)!
+
+describe('Laba Rugi (temuan 1: pendapatan lain dipisah dari penjualan)', () => {
+  it('pendapatan penjualan hanya dari Penjualan; Pemasukan non-pendanaan menjadi pendapatan lain', () => {
+    assert.equal(f.pnl.salesRevenue, 1_000_000)
+    assert.equal(f.pnl.otherIncome, 300_000)
+    assert.equal(f.pnl.totalRevenue, 1_300_000)
+  })
+  it('laba kotor = penjualan − HPP (dulu 700 rb karena jasa kemas ikut dihitung)', () => {
+    assert.equal(f.pnl.cogs, 600_000)
+    assert.equal(f.pnl.grossProfit, 400_000)
+  })
+  it('pinjaman (pendanaan) bukan pendapatan dan belanja aset bukan beban', () => {
+    assert.equal(f.pnl.operatingExpenses, 400_000)
+  })
+  it('laba bersih = laba kotor + pendapatan lain − beban operasional, sama seperti sebelumnya', () => {
+    assert.equal(f.pnl.netProfit, 300_000)
+    assert.equal(f.net, 300_000)
+  })
+  it('margin kotor dan bersih dihitung dari pendapatan penjualan, null bila tidak ada penjualan', () => {
+    assert.equal(marginPct(f.pnl.grossProfit, f.pnl.salesRevenue), 40)
+    assert.equal(marginPct(100, 0), null)
+  })
+  it('transfer tidak masuk Laba Rugi', () => {
+    assert.deepEqual(profitAndLoss([byId('T1')]), profitAndLoss([]))
+  })
+})
+
+describe('Perbandingan periode sebelumnya (temuan 4)', () => {
+  it('periode sebelumnya punya panjang sama dan berakhir sehari sebelum mulai', () => {
+    assert.deepEqual(previousPeriod(START, END), { start: '2026-05-02', end: '2026-05-31', days: 30 })
+  })
+  it('laba rugi periode lalu hanya dari transaksi di rentang itu', () => {
+    assert.equal(f.previousPnl.salesRevenue, 500_000)
+    assert.equal(f.previousPnl.grossProfit, 200_000)
+    assert.equal(f.previousPnl.netProfit, 200_000)
+    assert.equal(f.previousNet, 200_000)
+  })
+  it('compareValues membandingkan setiap baris: selisih dan persen', () => {
+    assert.deepEqual(f.pnlChange.netProfit, { current: 300_000, previous: 200_000, change: 100_000, changePct: 50 })
+    assert.deepEqual(f.pnlChange.grossProfit, { current: 400_000, previous: 200_000, change: 200_000, changePct: 100 })
+    assert.equal(f.pnlChange.operatingExpenses.changePct, null, 'periode lalu nol → tidak ada persen')
+  })
+  it('persen memakai nilai mutlak pembanding agar arah tetap benar saat periode lalu rugi', () => {
+    assert.equal(compareValues({ a: 100 }, { a: -200 }).a.changePct, 150)
+  })
+  it('teks perubahan sama seperti sebelumnya', () => {
+    const fmt = (n: number) => String(Math.round(n))
+    assert.equal(periodChange(300_000, 200_000, fmt), '+50%')
+    assert.equal(periodChange(100_000, 200_000, fmt), '−50%')
+    assert.equal(periodChange(1, 0, fmt), '—')
+  })
+})
+
+describe('Arus kas dan saldo', () => {
+  it('cicilan tercatat di tanggalnya masing-masing', () => {
+    const moves = cashMovements(byId('S2'))
+    assert.deepEqual(moves.map(m => [m.date, m.paid]), [['2026-05-20', 200_000], ['2026-06-05', 100_000]])
+    assert.deepEqual(cashMovements(byId('P2')), [], 'belum dibayar → tidak ada kas keluar')
+    assert.deepEqual(cashMovements(byId('T1')), [], 'transfer tidak mengubah saldo')
+  })
+  it('saldo kas = saldo awal + semua kas masuk − keluar sampai hari ini', () => {
+    assert.equal(f.cash, 2_200_000)
+  })
+  it('saldo akhir Arus Kas sama dengan saldo kas saat periode berakhir hari ini', () => {
+    assert.equal(f.priorCash, 1_200_000)
+    assert.equal(f.income, 3_400_000)
+    assert.equal(f.expenses, 2_400_000)
+    assert.equal(f.priorCash + f.income - f.expenses, f.cash)
+  })
+  it('arus kas bebas = operasi − belanja aset; pendanaan tidak termasuk operasi', () => {
+    assert.equal(f.operatingCash, 1_000_000 + 100_000 + 300_000 - 400_000 - 500_000)
+    assert.equal(f.capex, 1_500_000)
+    assert.equal(f.fcf, 500_000 - 1_500_000)
+  })
+})
+
+describe('Piutang dan Utang per tanggal (temuan 3)', () => {
+  it('laporan memuat tagihan terbuka dari periode mana pun (dulu piutang Rp0 dan utang Rp300 rb)', () => {
+    assert.deepEqual(f.receivablesAtEnd.map(t => t.id), ['S2'])
+    assert.deepEqual(f.payablesAtEnd.map(t => t.id), ['P1', 'P2'])
+    assert.equal(f.receivableTotal, 200_000)
+    assert.equal(f.payableTotal, 900_000)
+  })
+  it('sisa tagihan per tanggal mengabaikan pembayaran sesudahnya', () => {
+    assert.equal(paidAsOf(byId('S2'), '2026-06-01'), 200_000)
+    assert.equal(outstandingAsOf(byId('S2'), '2026-06-01'), 300_000)
+    assert.equal(outstandingAsOf(byId('S2'), NOW), 200_000)
+  })
+  it('transaksi setelah tanggal posisi belum dihitung', () => {
+    assert.equal(outstandingAsOf(byId('P1'), '2026-06-07'), 0)
+    assert.deepEqual(openItemsAsOf(fixtureTransactions, '2026-06-07', 'payable').map(t => t.id), ['P2'])
+  })
+  it('tagihan lunas tidak muncul', () => {
+    const lunas: Transaction = { ...byId('P2'), id: 'P3', paid: 600_000 }
+    assert.deepEqual(openItemsAsOf([lunas], NOW, 'payable'), [])
+  })
+})
+
+describe('Neraca (temuan 2: belanja aset)', () => {
+  it('belanja aset tercatat sebagai aset tetap, bukan hilang dari aset', () => {
+    assert.equal(fixedAssetsAsOf(fixtureTransactions, NOW), 1_500_000)
+    assert.equal(fixedAssetsAsOf(fixtureTransactions, '2026-06-19'), 0)
+    assert.equal(f.fixedAssets, 1_500_000)
+  })
+  it('aset bersih = kas + persediaan + piutang + aset tetap − utang (dulu 1.510.000)', () => {
+    assert.equal(f.stockValue, 10_000)
+    assert.equal(f.netAssets, 2_200_000 + 10_000 + 200_000 + 1_500_000 - 900_000)
+  })
+})
+
+describe('Kas Siap Pakai (temuan 5: satu rumus)', () => {
+  it('tagihan disisihkan: jatuh tempo ≤ 30 hari ke depan, sudah lewat, atau tanpa tanggal', () => {
+    assert.deepEqual(f.dueSoon.map(t => t.id), ['P1', 'P2'])
+    assert.equal(f.dueTotal, 900_000)
+  })
+  it('kas siap pakai = saldo − tagihan − cadangan', () => {
+    assert.equal(f.availableCash, 2_200_000 - 900_000 - RESERVE)
+    assert.equal(f.availableCash, 800_000)
+  })
+  it('tagihan yang jatuh tempo lebih dari 30 hari lagi tidak disisihkan', () => {
+    const later = computeFinance({ ...fixtureInput, transactions: fixtureTransactions.map(t => t.id === 'P1' ? { ...t, dueDate: '2026-08-15' } : t) })
+    assert.deepEqual(later.dueSoon.map(t => t.id), ['P2'])
+    assert.equal(later.availableCash, 2_200_000 - 600_000 - RESERVE)
+  })
+})
+
+describe('Stok', () => {
+  const item = fixtureInput.items[0]
+  it('moveItem membulatkan ke 4 desimal dan mencatat riwayat di atas', () => {
+    const moved = moveItem(item, 0.12345, 'uji', '2026-06-01')
+    assert.equal(moved.qty, 10.1235)
+    assert.deepEqual(moved.moves[0], { date: '2026-06-01', delta: 0.12345, note: 'uji' })
+  })
+  it('averageCost = rata-rata tertimbang', () => {
+    assert.equal(averageCost(item, 10, 30_000), (10 * 1_000 + 30_000) / 20)
+  })
+})
