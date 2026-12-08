@@ -1,8 +1,9 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import type { Transaction } from '../data.ts'
+import type { Order, Transaction } from '../data.ts'
 import {
   breakEvenOf, budgetFactor, budgetReport,
+  hppReport, NO_CHANNEL, NO_CUSTOMER, salesOfKey, salesReport,
   taxDueDate, taxGrossOf, taxGrossTransactions, umkmTaxReport, umkmTaxYear,
   inventoryReport, qtyAsOf, stockMovesIn, unitsOut,
   equityAsOf,
@@ -590,6 +591,85 @@ describe('Anggaran vs Realisasi', () => {
     assert.equal(empty.hasBudget, false)
     assert.equal(empty.sales.usedPct, null)
     assert.equal(f.budgetVsActual.hasBudget, false)
+  })
+})
+
+describe('Laporan Penjualan', () => {
+  const s = (id: string, amount: number, extra: Partial<Transaction> = {}): Transaction => ({ id, type: 'Penjualan', title: id, amount, date: '2026-06-10', ...extra })
+  const items = [{ id: 'A', name: 'Stik Keju', type: 'Produk Jadi', category: '', unit: 'pcs', qty: 0, min: 0, cost: 0, moves: [] }]
+  const now = [
+    s('1', 300_000, { party: 'Toko Batam', channel: 'Reseller', paid: 100_000, lines: [{ item: 'A', qty: 10, price: 30_000 }] }),
+    s('2', 100_000, { party: ' ', channel: '', lines: [{ item: 'A', qty: 2, price: 50_000 }] }),
+    s('3', 100_000, { party: 'Toko Batam', channel: 'Reseller', item: 'B', qty: 4 }),
+    { ...s('X', 999_000), type: 'Pemasukan' },
+  ]
+  const before = [s('P', 200_000, { party: 'Toko Batam', channel: 'Reseller', date: '2026-05-10', lines: [{ item: 'A', qty: 5, price: 40_000 }] })]
+  const r = salesReport(now, before, items)
+
+  it('total, jumlah transaksi, rata-rata, diterima, dan belum dibayar; Pemasukan tidak ikut', () => {
+    assert.deepEqual([r.total, r.count, r.average, r.received, r.unpaid], [500_000, 3, 500_000 / 3, 300_000, 200_000])
+    assert.deepEqual([r.previous.total, r.previous.count], [200_000, 1])
+  })
+  it('per pelanggan dan saluran: tanpa nama dikelompokkan, porsi, dan pembanding', () => {
+    assert.deepEqual(r.customers.map(c => [c.key, c.total, c.previous, c.sharePct]), [['Toko Batam', 400_000, 200_000, 80], [NO_CUSTOMER, 100_000, 0, 20]])
+    assert.deepEqual(r.channels.map(c => [c.key, c.total]), [['Reseller', 400_000], [NO_CHANNEL, 100_000]])
+    assert.equal(r.topCustomer?.key, 'Toko Batam')
+  })
+  it('unit terjual per produk, termasuk data lama tanpa rincian; nama dari daftar item', () => {
+    assert.deepEqual(r.products.map(p => [p.name, p.qty, p.previousQty]), [['Stik Keju', 12, 5], ['B', 4, 0]])
+    assert.equal(r.topProduct?.name, 'Stik Keju')
+  })
+  it('drill-down per pelanggan dan saluran menjumlah ke barisnya', () => {
+    for (const by of ['customer', 'channel'] as const)
+      for (const row of by === 'customer' ? r.customers : r.channels)
+        assert.equal(salesOfKey(now, by, row.key).reduce((a, t) => a + t.amount, 0), row.total)
+  })
+  it('total Laporan Penjualan = pendapatan penjualan Laba Rugi', () => {
+    assert.equal(f.salesSummary.total, f.pnl.salesRevenue)
+    assert.equal(f.salesSummary.previous.total, f.previousPnl.salesRevenue)
+  })
+})
+
+describe('Laporan HPP', () => {
+  const items = [
+    { id: 'A', name: 'Stik Keju', type: 'Produk Jadi', category: '', unit: 'pcs', qty: 0, min: 0, cost: 0, price: 15_000, moves: [] },
+    { id: 'B', name: 'Keripik', type: 'Produk Jadi', category: '', unit: 'pcs', qty: 0, min: 0, cost: 0, price: 9_000, moves: [] },
+  ]
+  const o = (id: string, product: string, date: string, total: number, good: number, extra: Partial<Order> = {}): Order =>
+    ({ id, date, status: 'Selesai', product, recipe: 'R', target: good, materials: [], total, good, ...extra })
+  const orders = [
+    o('1', 'A', '2026-06-05', 500_000, 50, { defect: 5, waste: 5 }),
+    o('2', 'A', '2026-06-20', 700_000, 50),
+    o('3', 'B', '2026-06-21', 500_000, 50),
+    o('4', 'A', '2026-05-20', 400_000, 50),
+    o('5', 'B', '2026-06-22', 100_000, 0),
+    { ...o('6', 'A', '2026-06-25', 1, 1), status: 'Berjalan' as const },
+  ]
+  const r = hppReport(orders, items, { start: '2026-06-01', end: '2026-06-30' }, { start: '2026-05-01', end: '2026-05-31' })
+
+  it('satu batch: HPP per unit bagus, margin dari harga jual, rasio unit bagus', () => {
+    const b = r.batches.find(x => x.order.id === '1')!
+    assert.deepEqual([b.unitCost, b.marginPct, b.belowCost], [10_000, (5_000 / 15_000) * 100, false])
+    assert.equal(b.goodPct, (50 / 60) * 100)
+    const none = r.batches.find(x => x.order.id === '5')!
+    assert.deepEqual([none.unitCost, none.marginPct], [null, null])
+  })
+  it('hanya batch selesai pada periode, terbaru di atas', () => {
+    assert.deepEqual(r.batches.map(b => b.order.id), ['5', '3', '2', '1'])
+  })
+  it('per produk: HPP rata-rata tertimbang, pembanding periode lalu, urut dari margin terendah', () => {
+    assert.deepEqual(r.products.map(p => [p.name, p.batches, p.unitCost, p.previousUnitCost]), [['Keripik', 2, 12_000, null], ['Stik Keju', 2, 12_000, 8_000]])
+    assert.equal(r.products[0].belowCost, true)
+    assert.deepEqual(r.belowCost.map(p => p.name), ['Keripik'])
+    assert.equal(r.lowest?.name, 'Keripik')
+  })
+  it('total biaya dan unit bagus, dibanding periode lalu', () => {
+    assert.deepEqual([r.total, r.good], [1_800_000, 150])
+    assert.deepEqual(r.previous, { total: 400_000, good: 50, batches: 1 })
+  })
+  it('tanpa produksi: laporan kosong', () => {
+    assert.equal(f.hpp.batches.length, 0)
+    assert.equal(f.hpp.lowest, null)
   })
 })
 

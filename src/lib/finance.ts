@@ -1,4 +1,4 @@
-import { today, type Budget, type Funding, type Item, type Transaction } from '../data.ts'
+import { today, type Budget, type Funding, type Item, type Order, type Transaction } from '../data.ts'
 import { subDate, sum } from './format.ts'
 
 // Fungsi murni untuk semua angka keuangan KASTO. Tidak ada React di sini.
@@ -678,9 +678,11 @@ export type FinanceInput = {
   now?: string
   /** Anggaran bulanan. Kosong = belum diatur. */
   budget?: Budget
+  /** Produksi, untuk Laporan HPP. */
+  orders?: Order[]
 }
 
-export function computeFinance({ transactions, items, opening, reserve, start, end, now = today(), budget = { sales: 0, spending: {} } }: FinanceInput) {
+export function computeFinance({ transactions, items, opening, reserve, start, end, now = today(), budget = { sales: 0, spending: {} }, orders = [] }: FinanceInput) {
   const inPeriod = (t: Transaction) => t.date >= start && t.date <= end
   const current = transactions.filter(inPeriod)
   const movements = transactions.flatMap(cashMovements)
@@ -703,6 +705,8 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   const breakEven = breakEvenReport(current, previous, { start, end }, prevRange)
   const budgetVsActual = budgetReport(budget, current, previous, { start, end })
   const tax = umkmTaxReport(transactions, end)
+  const salesSummary = salesReport(current, previous, items)
+  const hpp = hppReport(orders, items, { start, end }, prevRange)
 
   // Saldo dan arus kas
   const cash = opening + sum(movements.filter(t => t.date <= now).map(cashEffect))
@@ -759,7 +763,7 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
   return {
     inPeriod, current, movements, periodMovements,
     income, expenses,
-    sales, pnl, previousPnl, pnlChange, pnlReport, productProfit, spending, previous, prevRange, health, breakEven, budgetVsActual, tax,
+    sales, pnl, previousPnl, pnlChange, pnlReport, productProfit, spending, previous, prevRange, health, breakEven, budgetVsActual, tax, salesSummary, hpp,
     // nama lama, dipertahankan untuk layar yang sudah ada
     cogs: pnl.cogs, operations: pnl.operatingExpenses, net: pnl.netProfit, previousNet: previousPnl.netProfit,
     cash, priorCash, operatingCash, capex, fcf, cashFlow,
@@ -771,12 +775,105 @@ export function computeFinance({ transactions, items, opening, reserve, start, e
 }
 export type Finance = ReturnType<typeof computeFinance>
 
-/** Total nilai penjualan per kunci (pelanggan, saluran, tanggal), urut terbesar. */
-export const salesBy = (sales: Transaction[], key: (t: Transaction) => string) => {
-  const totals = new Map<string, number>()
-  sales.forEach(t => { const k = key(t); totals.set(k, (totals.get(k) || 0) + t.amount) })
-  return [...totals.entries()].sort((a, b) => b[1] - a[1])
+// ---------- Laporan Penjualan ----------
+
+export const NO_CUSTOMER = 'Pelanggan umum'
+export const NO_CHANNEL = 'Tanpa saluran'
+export type SalesDimension = 'customer' | 'channel'
+export const salesKeyOf = (t: Transaction, by: SalesDimension) =>
+  (by === 'customer' ? t.party?.trim() || NO_CUSTOMER : t.channel?.trim() || NO_CHANNEL)
+
+/** Penjualan pada satu pelanggan atau saluran (drill-down Laporan Penjualan). */
+export const salesOfKey = (list: Transaction[], by: SalesDimension, key: string) =>
+  list.filter(t => t.type === 'Penjualan' && salesKeyOf(t, by) === key)
+
+const salesStats = (sales: Transaction[]) => {
+  const total = sum(sales.map(t => t.amount)), count = sales.length
+  return { total, count, average: count ? total / count : null, received: sum(sales.map(paid)), unpaid: sum(sales.map(outstanding)) }
 }
+
+/**
+ * Laporan Penjualan: total, rata-rata per transaksi, yang sudah diterima, dan rincian per pelanggan,
+ * per saluran, dan per produk (unit), masing-masing dibanding periode lalu. Total = pendapatan penjualan Laba Rugi.
+ */
+export function salesReport(current: Transaction[], previous: Transaction[], items: Item[]) {
+  const sales = current.filter(t => t.type === 'Penjualan'), before = previous.filter(t => t.type === 'Penjualan')
+  const stats = salesStats(sales), previousStats = salesStats(before)
+  const group = (by: SalesDimension) => {
+    const keys = [...new Set([...sales, ...before].map(t => salesKeyOf(t, by)))]
+    return keys.map(key => {
+      const list = sales.filter(t => salesKeyOf(t, by) === key)
+      const total = sum(list.map(t => t.amount))
+      return { key, total, count: list.length, previous: sum(before.filter(t => salesKeyOf(t, by) === key).map(t => t.amount)), sharePct: marginPct(total, stats.total) }
+    }).sort((a, b) => b.total - a.total || b.previous - a.previous || a.key.localeCompare(b.key, 'id'))
+  }
+  const qty = unitsSold(sales), previousQty = unitsSold(before)
+  const products = [...new Set([...qty.keys(), ...previousQty.keys()])].map(id => ({
+    item: id, name: items.find(i => i.id === id)?.name || id, qty: qty.get(id) || 0, previousQty: previousQty.get(id) || 0,
+  })).sort((a, b) => b.qty - a.qty || b.previousQty - a.previousQty)
+  const customers = group('customer'), channels = group('channel')
+  return {
+    ...stats, previous: previousStats, customers, channels, products,
+    topCustomer: customers[0]?.total ? customers[0] : null,
+    topProduct: products[0]?.qty ? products[0] : null,
+  }
+}
+export type SalesReport = ReturnType<typeof salesReport>
+
+// ---------- Laporan HPP (harga pokok produksi) ----------
+
+/** Satu batch produksi selesai: HPP per unit bagus, harga jual, margin, dan rasio unit bagus. */
+export function hppBatch(order: Order, items: Item[]) {
+  const product = items.find(i => i.id === order.product)
+  const total = order.total || 0, good = order.good || 0
+  const output = good + (order.defect || 0) + (order.waste || 0)
+  const unitCost = good ? total / good : null
+  const price = product?.price || 0
+  return {
+    order, name: product?.name || order.product, total, good, unitCost, price,
+    marginPct: unitCost !== null && price ? ((price - unitCost) / price) * 100 : null,
+    belowCost: unitCost !== null && price > 0 && price < unitCost,
+    goodPct: output ? (good / output) * 100 : null,
+  }
+}
+export type HppBatch = ReturnType<typeof hppBatch>
+
+const completedIn = (orders: Order[], from: string, to: string) => orders.filter(o => o.status === 'Selesai' && o.date >= from && o.date <= to)
+
+/** Batch produksi selesai pada rentang, terbaru di atas. */
+export const hppBatches = (orders: Order[], items: Item[], from = '0000-01-01', to = '9999-12-31') =>
+  completedIn(orders, from, to).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).map(o => hppBatch(o, items))
+
+/**
+ * Laporan HPP per periode: batch selesai, lalu per produk HPP rata-rata tertimbang (total biaya ÷ total unit bagus)
+ * dibanding periode lalu. Produk yang dijual di bawah HPP ditandai.
+ */
+export function hppReport(orders: Order[], items: Item[], range: { start: string; end: string }, prevRange: { start: string; end: string }) {
+  const batches = hppBatches(orders, items, range.start, range.end)
+  const before = hppBatches(orders, items, prevRange.start, prevRange.end)
+  const perProduct = (list: HppBatch[], id: string) => {
+    const mine = list.filter(b => b.order.product === id)
+    const total = sum(mine.map(b => b.total)), good = sum(mine.map(b => b.good))
+    return { batches: mine.length, total, good, unitCost: good ? total / good : null }
+  }
+  const products = [...new Set(batches.map(b => b.order.product))].map(id => {
+    const now = perProduct(batches, id), prev = perProduct(before, id)
+    const price = items.find(i => i.id === id)?.price || 0
+    return {
+      item: id, name: items.find(i => i.id === id)?.name || id, ...now, price, previousUnitCost: prev.unitCost,
+      marginPct: now.unitCost !== null && price ? ((price - now.unitCost) / price) * 100 : null,
+      belowCost: now.unitCost !== null && price > 0 && price < now.unitCost,
+    }
+  }).sort((a, b) => (a.marginPct ?? Infinity) - (b.marginPct ?? Infinity) || a.name.localeCompare(b.name, 'id'))
+  const total = sum(batches.map(b => b.total)), good = sum(batches.map(b => b.good))
+  return {
+    batches, products, total, good,
+    previous: { total: sum(before.map(b => b.total)), good: sum(before.map(b => b.good)), batches: before.length },
+    belowCost: products.filter(p => p.belowCost),
+    lowest: products.find(p => p.marginPct !== null) ?? null,
+  }
+}
+export type HppReport = ReturnType<typeof hppReport>
 
 /** Jumlah unit terjual per item (belum diurutkan). */
 export const unitsSold = (sales: Transaction[]) => {

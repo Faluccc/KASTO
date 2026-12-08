@@ -15,7 +15,7 @@ export function Screen({ page }: { page: string }) {
   if (page === 'Transaksi' || page === 'Penjualan' || page === 'Pembelian') return <TransaksiList page={page}/>
   if (page === 'Stok') return <Stok/>
   if (page === 'Produksi') return <Produksi/>
-  if (page === 'HPP') return <Hpp page="HPP"/>
+  if (page === 'HPP') return <Hpp/>
   if (page === 'Laporan') return <Laporan/>
   if (reportNames.includes(page)) return <ReportPage page={page}/>
   if (page === 'Mitra') return <Mitra/>

@@ -13,8 +13,8 @@ export type Cell = string | number
  */
 export type ExportTable = { report: string; title: string; period: string; summary: string[]; head: string[]; rows: Cell[][]; money: number[] }
 
-/** Laporan yang bisa diekspor. Laporan HPP memakai halaman HPP sendiri, jadi belum diekspor. */
-export const exportableReports = ['Laba Rugi', 'Arus Kas', 'Laba per Produk', 'Piutang', 'Utang', 'Pengeluaran per Kategori', 'Laporan Penjualan', 'Persediaan', 'Neraca', 'Perubahan Modal', 'Titik Impas', 'Anggaran vs Realisasi', 'Ringkasan Pajak']
+/** Laporan yang bisa diekspor (semua laporan). */
+export const exportableReports = ['Laba Rugi', 'Arus Kas', 'Laba per Produk', 'Piutang', 'Utang', 'Pengeluaran per Kategori', 'Laporan Penjualan', 'Persediaan', 'Laporan HPP', 'Neraca', 'Perubahan Modal', 'Titik Impas', 'Anggaran vs Realisasi', 'Ringkasan Pajak']
 
 const range = (start: string, end: string) => `${monthLabel(start, true)} – ${monthLabel(end, true)}`
 
@@ -56,7 +56,8 @@ export function reportExport(report: string, f: Finance, ctx: { business: string
       return { ...base, head: ['Kategori', 'Jumlah', 'Transaksi', 'Porsi', `Periode lalu (${previous})`], money: [1, 4], summary: [`Total pengeluaran ${rupiah(f.spending.total)} (periode lalu ${rupiah(f.spending.previousTotal)})`],
         rows: f.spending.rows.map(r => [r.category, r.amount, r.count, percentText(r.sharePct), r.previous]) }
     case 'Laporan Penjualan':
-      return { ...base, head: ['Tanggal', 'No.', 'Pelanggan', 'Saluran', 'Total', 'Terbayar'], money: [4, 5], summary: [`${f.sales.length} penjualan, total ${rupiah(f.pnl.salesRevenue)}`],
+      return { ...base, head: ['Tanggal', 'No.', 'Pelanggan', 'Saluran', 'Total', 'Terbayar'], money: [4, 5],
+        summary: [`${f.salesSummary.count} penjualan, total ${rupiah(f.salesSummary.total)} (periode lalu ${rupiah(f.salesSummary.previous.total)})`, `Belum dibayar ${rupiah(f.salesSummary.unpaid)}`, ...(f.salesSummary.topCustomer ? [`Pelanggan terbesar: ${f.salesSummary.topCustomer.key}`] : [])],
         rows: [...f.sales].sort((a, b) => a.date.localeCompare(b.date)).map(t => [monthLabel(t.date, true), t.id, t.party || '-', t.channel || '-', t.amount, t.paid ?? t.amount]) }
     case 'Persediaan': {
       const v = f.inventory
@@ -94,6 +95,13 @@ export function reportExport(report: string, f: Finance, ctx: { business: string
         ...r.rows.map(x => [x.category, Math.round(x.budget), x.actual, percentText(x.usedPct), status(x)]),
         ['Total pengeluaran', Math.round(r.spending.budget), r.spending.actual, percentText(r.spending.usedPct), ''],
       ] }
+    }
+    case 'Laporan HPP': {
+      const h = f.hpp
+      const cost = (n: number | null) => n === null ? '-' : Math.round(n)
+      return { ...base, head: ['Batch', 'Produk', 'Selesai', 'Unit bagus', 'Total biaya', 'HPP per unit', 'Harga jual', 'Margin'], money: [4, 5, 6],
+        summary: [`Total biaya produksi ${rupiah(h.total)}, ${h.good} unit bagus dari ${h.batches.length} batch`, ...(h.belowCost.length ? [`Di bawah HPP: ${h.belowCost.map(p => p.name).join(', ')}`] : [])],
+        rows: h.batches.map(b => [b.order.id, b.name, monthLabel(b.order.date, true), b.good, b.total, cost(b.unitCost), b.price, percentText(b.marginPct)]) }
     }
     case 'Ringkasan Pajak': {
       const t = f.tax

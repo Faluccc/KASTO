@@ -4,7 +4,8 @@ import { computeFinance } from './finance.ts'
 import { exportableReports, exportFileName, reportExport, shareText, toCsv } from './export.ts'
 import { END, fixtureInput, START } from './finance.fixture.ts'
 
-const f = computeFinance({ ...fixtureInput, budget: { sales: 1_200_000, spending: { 'Pembelian stok': 600_000 } } })
+const orders = [{ id: 'PRD-1', date: '2026-06-15', status: 'Selesai' as const, product: 'P01', recipe: 'R', target: 100, materials: [], total: 150_000, good: 100 }]
+const f = computeFinance({ ...fixtureInput, orders, budget: { sales: 1_200_000, spending: { 'Pembelian stok': 600_000 } } })
 const ctx = { business: 'Toko Uji', start: START, end: END }
 const table = (report: string) => reportExport(report, f, ctx)!
 const valueOf = (report: string, label: string, col = 1) => table(report).rows.find(r => r[0] === label)![col]
@@ -17,7 +18,7 @@ describe('Ekspor laporan', () => {
       for (const row of t.rows) assert.equal(row.length, t.head.length, `${report}: ${row[0]}`)
       for (const i of t.money) assert.ok(i < t.head.length, report)
     }
-    assert.equal(reportExport('Laporan HPP', f, ctx), null)
+    assert.equal(reportExport('Laporan lain', f, ctx), null)
   })
   it('angka ekspor sama dengan angka laporan (tidak dihitung ulang)', () => {
     assert.equal(valueOf('Laba Rugi', 'Laba bersih'), f.pnl.netProfit)
@@ -28,6 +29,9 @@ describe('Ekspor laporan', () => {
     assert.equal(valueOf('Perubahan Modal', '= Modal akhir'), f.capitalChange.ending)
     assert.equal(valueOf('Titik Impas', 'Penjualan titik impas'), 250_000)
     assert.equal(valueOf('Anggaran vs Realisasi', 'Total pengeluaran', 2), f.spending.total)
+    assert.equal(valueOf('Laporan HPP', 'PRD-1', 5), 1_500)
+    assert.equal(valueOf('Laporan HPP', 'PRD-1', 4), f.hpp.total)
+    assert.equal(table('Laporan Penjualan').rows.reduce((a, r) => a + (r[4] as number), 0), f.salesSummary.total)
     assert.equal(valueOf('Ringkasan Pajak', 'Total'), f.tax.yearToDate.gross)
     assert.equal(valueOf('Ringkasan Pajak', 'Total', 4), f.tax.yearToDate.tax)
     assert.equal(table('Ringkasan Pajak').rows.length, f.tax.months.length + 1)

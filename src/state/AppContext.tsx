@@ -99,7 +99,7 @@ export function useKastoState() {
   // Halaman produksi tidak ada untuk bisnis Perdagangan: kembali ke Beranda bila jenis bisnis diubah.
   useEffect(() => { if (nav.hidden.includes(page)) setPage('Beranda') }, [business.type, page])
 
-  const finance = computeFinance({ transactions, items, opening, reserve, start, end, budget })
+  const finance = computeFinance({ transactions, items, opening, reserve, start, end, budget, orders })
   const greeting = new Date().getHours() < 11 ? 'Selamat pagi' : new Date().getHours() < 15 ? 'Selamat siang' : new Date().getHours() < 19 ? 'Selamat sore' : 'Selamat malam'
   const matching = (text: string) => text.toLocaleLowerCase('id').includes(query.trim().toLocaleLowerCase('id'))
   const periodText = `${monthLabel(start)} – ${monthLabel(end, true)}`

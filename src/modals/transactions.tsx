@@ -2,7 +2,7 @@ import { rupiah, today, type Funding, type Transaction } from '../data'
 import { Icon } from '../components/Icon'
 import { Badge, Btn, DangerZone, Field, Tile } from '../components/ui'
 import { Commerce } from '../forms/Commerce'
-import { agingItems, agingLabels, cashGroupLabels, fundingKind, spendingCategories, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfProduct, spendingOfCategory, taxGrossOf, taxGrossTransactions, type AgingBucket, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
+import { agingItems, agingLabels, cashGroupLabels, fundingKind, spendingCategories, cashLineMovements, isIn, paid, pnlLineTransactions, salesOfKey, salesOfProduct, spendingOfCategory, taxGrossOf, taxGrossTransactions, type AgingBucket, type SalesDimension, type CashGroup, type CashLine, type PnlLine } from '../lib/finance'
 import { TxList } from '../components/lists'
 import { AgingList } from '../screens/reports/Aging'
 import { ExportPanel } from './ExportPanel'
@@ -87,6 +87,12 @@ export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, 
     const category = id.slice(6)
     const list = spendingOfCategory(finance.current, category)
     return [category, <><div className="detail-row"><span>{list.length} transaksi</span><strong>{rupiah(list.reduce((a, t) => a + t.amount, 0))}</strong></div><TxList list={list} full empty="Tidak ada pengeluaran kategori ini pada periode ini."/></>]
+  }
+  if (kind === 'drill' && id?.startsWith('sales:')) {
+    // Drill-down Laporan Penjualan: penjualan satu pelanggan atau saluran (salesOfKey di finance.ts).
+    const [, by, ...rest] = id.split(':'), key = rest.join(':')
+    const list = salesOfKey(finance.current, by as SalesDimension, key)
+    return [key, <><div className="detail-row"><span>{list.length} penjualan</span><strong>{rupiah(list.reduce((a, t) => a + t.amount, 0))}</strong></div><TxList list={list} full empty="Tidak ada penjualan pada periode ini."/></>]
   }
   if (kind === 'drill' && id?.startsWith('product:')) {
     // Drill-down Laba per Produk: penjualan yang memuat produk ini (salesOfProduct di finance.ts).
