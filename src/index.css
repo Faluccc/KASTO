@@ -284,6 +284,7 @@
     bottom: calc(var(--nav-height) + var(--safe-bottom) + 8px);
   }
   .toast > span { @apply min-w-0 flex-1 py-2; }
+  .toast-action { @apply min-h-11 shrink-0 rounded-lg px-3 font-bold text-on-primary underline underline-offset-2 hover:bg-on-primary/15; }
   .toast .icon-button:hover { @apply bg-on-primary/15; }
   .dialog .toast { @apply static mt-1 shrink-0; }
 }

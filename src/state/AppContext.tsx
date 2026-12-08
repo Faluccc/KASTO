@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type FormEvent } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent } from 'react'
 import { initialItems, initialTransactions, today, type Order, type Recipe } from '../data'
 import { computeFinance } from '../lib/finance'
 import { monthLabel, subDate } from '../lib/format'
@@ -18,6 +18,8 @@ export function useKastoState() {
   const [reserve, setReserve] = useState(2500000)
   const [modal, setModal] = useState<Modal | null>(null)
   const [notice, setNotice] = useState('')
+  /** Aksi Urungkan untuk toast terakhir (mis. setelah membatalkan penjualan). */
+  const [undo, setUndo] = useState<(() => void) | null>(null)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('Semua')
@@ -37,14 +39,40 @@ export function useKastoState() {
     window.addEventListener('offline', update)
     return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update) }
   }, [])
-  useEffect(() => { if (notice) { const timer = window.setTimeout(() => setNotice(''), 4200); return () => clearTimeout(timer) } }, [notice])
+  useEffect(() => {
+    if (!notice) { setUndo(null); return }
+    // Toast dengan Urungkan tampil lebih lama agar sempat ditekan.
+    const timer = window.setTimeout(() => setNotice(''), undo ? 7000 : 4200)
+    return () => clearTimeout(timer)
+  }, [notice, undo])
 
   /** Pindah halaman dan reset pencarian/filter. */
   const go = (target: string, category = 'Semua') => { setPage(target); setQuery(''); setFilter(category); setCustomerFilter(''); setProductFilter('Semua'); setChannelFilter('Semua'); setModal(null); window.scrollTo(0, 0) }
   /** Buka modal/sheet. */
   const open = (kind: string, id?: string) => { setError(''); setModal({ kind, id }) }
   /** Tutup modal dan tampilkan toast. */
-  const done = (text: string) => { setModal(null); setError(''); setNotice(text) }
+  const done = (text: string) => { setModal(null); setError(''); setUndo(null); setNotice(text) }
+  /** Seperti done, tetapi toast menampilkan tombol Urungkan yang menjalankan evert. */
+  const doneUndoable = (text: string, revert: () => void) => { setModal(null); setError(''); setUndo(() => revert); setNotice(text) }
+  const runUndo = () => { undo?.(); setUndo(null); setNotice('Dikembalikan seperti semula.') }
+
+  // Tombol kembali Android/browser: tutup lembar dulu, lalu kembali ke Beranda, baru keluar.
+  // Satu entri riwayat penjaga dipasang selama ada lembar terbuka atau halaman selain Beranda.
+  const guarded = useRef(false)
+  const latest = useRef({ modal, page, go })
+  latest.current = { modal, page, go }
+  useEffect(() => { if ((modal || page !== 'Beranda') && !guarded.current) { history.pushState({ kasto: true }, ''); guarded.current = true } })
+  useEffect(() => {
+    const onBack = () => {
+      guarded.current = false
+      const { modal, page, go } = latest.current
+      if (modal) setModal(null)
+      else if (page !== 'Beranda') go('Beranda')
+      else history.back()
+    }
+    window.addEventListener('popstate', onBack)
+    return () => window.removeEventListener('popstate', onBack)
+  }, [])
   const onForm = (e: FormEvent<HTMLFormElement>, fn: FormReader) => {
     e.preventDefault()
     setError('')
@@ -64,7 +92,7 @@ export function useKastoState() {
 
   return {
     page, items, setItems, transactions, setTransactions, business, setBusiness, owner, setOwner, opening, setOpening, reserve, setReserve,
-    modal, setModal, notice, setNotice, error, setError, query, setQuery, filter, setFilter, customerFilter, setCustomerFilter,
+    modal, setModal, notice, setNotice, undo, runUndo, doneUndoable, error, setError, query, setQuery, filter, setFilter, customerFilter, setCustomerFilter,
     channelFilter, setChannelFilter, productFilter, setProductFilter, start, setStart, end, setEnd, recipes, setRecipes,
     orders, setOrders, partners, setPartners, online, setOnline, prefs, setPrefs,
     nav, go, open, done, onForm, finance, greeting, matching, periodText,

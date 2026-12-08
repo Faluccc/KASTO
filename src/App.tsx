@@ -8,12 +8,12 @@ import { AppContext, useKastoState } from './state/AppContext'
 /** Kerangka aplikasi: top bar, layar aktif, navigasi bawah, modal, dan toast. */
 export default function App() {
   const app = useKastoState()
-  const { page, modal, setModal, notice, setNotice, open, go, periodText, finance, nav } = app
+  const { page, modal, setModal, notice, setNotice, undo, runUndo, open, go, periodText, finance, nav } = app
   const { low } = finance
   const detail = modalContent(app)
   const inReport = reportNames.includes(page)
   const auxiliary = !nav.main.some(([label]) => label === page)
-  const toast = notice && <div className="toast" role="status"><Icon name="check" size={19}/><span>{notice}</span><button className="icon-button" aria-label="Tutup pesan" onClick={() => setNotice('')}><Icon name="close" size={17}/></button></div>
+  const toast = notice && <div className="toast" role="status"><Icon name="check" size={19}/><span>{notice}</span>{undo && <button className="toast-action" onClick={runUndo}>Urungkan</button>}<button className="icon-button" aria-label="Tutup pesan" onClick={() => setNotice('')}><Icon name="close" size={17}/></button></div>
   return <AppContext.Provider value={app}><div className={`app-shell${page === 'Beranda' ? ' has-fab' : ''}`}>
     <header className="topbar">
       <Brand/>

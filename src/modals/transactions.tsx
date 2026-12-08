@@ -13,7 +13,7 @@ const cashKinds: Record<string, string> = { cash: 'Transaksi Kas', expense: 'Pen
 
 /** Kas Siap Pakai, periode, pilihan tambah transaksi, form kas, penjualan/pembelian, detail transaksi. */
 export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, dateField }) => {
-  const { finance, items, transactions, business, prefs, reserve, start, end, open, done, setModal, setError, setNotice, setReserve, setStart, setEnd, setItems, setTransactions, partners, nav, customerFilter, setCustomerFilter, productFilter, setProductFilter, channelFilter, setChannelFilter } = app
+  const { finance, items, transactions, business, prefs, reserve, start, end, open, done, doneUndoable, setModal, setError, setNotice, setReserve, setStart, setEnd, setItems, setTransactions, partners, nav, customerFilter, setCustomerFilter, productFilter, setProductFilter, channelFilter, setChannelFilter } = app
   const { cash, dueTotal, availableCash, dueSoon } = finance
   const transaction = transactions.find(t => t.id === id)
   if (kind === 'available-cash') return ['Kas Siap Pakai', form(<>
@@ -51,7 +51,18 @@ export const transactionModals: ModalBuilder = (app, { kind, id }, { form, row, 
   if (['transaction','receipt','payment','correction'].includes(kind) && transaction) {
     const t = transaction
     if (kind === 'payment') return ['Catat Pembayaran', form(<><p className="subtitle">Sisa tagihan: {rupiah(t.amount - paid(t))}</p><Field label="Nominal pembayaran (Rp)"><input name="amount" type="number" min="1" max={t.amount - paid(t)} defaultValue={t.amount - paid(t)} required/></Field><Field label="Tanggal pembayaran"><input name="date" type="date" min={t.date} max={today()} required defaultValue={today()}/></Field></>, (v,n) => { setTransactions(prev => prev.map(x => x.id === t.id ? { ...x, paid: paid(x) + n('amount'), payments: [...(x.payments ?? []), { date: v('date'), amount: n('amount') }] } : x)); open('transaction', id); setNotice('Pembayaran berhasil dicatat.') })]
-    if (kind === 'correction') return ['Batalkan Penjualan?', form(<p>Stok akan dikembalikan dan transaksi ini akan dihapus dari laporan. Pastikan pembayaran sudah dikembalikan jika diperlukan.</p>, () => { setItems(prev => prev.map(i => { const line = t.lines?.find(l => l.item === i.id) || (t.item === i.id ? { qty: t.qty || 0 } : undefined); return line ? move(i,line.qty,`Koreksi ${t.id}`) : i })); setTransactions(prev => prev.filter(x => x.id !== t.id)); done('Penjualan dibatalkan.') }, 'Batalkan Penjualan', true)]
+    if (kind === 'correction') return ['Batalkan Penjualan?', form(<p>Stok akan dikembalikan dan transaksi ini akan dihapus dari laporan. Pastikan pembayaran sudah dikembalikan jika diperlukan.</p>, () => {
+      const lineOf = (itemId: string) => t.lines?.find(l => l.item === itemId) || (t.item === itemId ? { qty: t.qty || 0 } : undefined)
+      // Simpan keadaan sebelum dibatalkan agar Urungkan bisa mengembalikannya persis.
+      const itemsBefore = new Map(items.filter(i => lineOf(i.id)).map(i => [i.id, i]))
+      const position = transactions.findIndex(x => x.id === t.id)
+      setItems(prev => prev.map(i => { const line = lineOf(i.id); return line ? move(i, line.qty, `Koreksi ${t.id}`) : i }))
+      setTransactions(prev => prev.filter(x => x.id !== t.id))
+      doneUndoable('Penjualan dibatalkan.', () => {
+        setItems(prev => prev.map(i => itemsBefore.get(i.id) ?? i))
+        setTransactions(prev => prev.some(x => x.id === t.id) ? prev : [...prev.slice(0, position), t, ...prev.slice(position)])
+      })
+    }, 'Batalkan Penjualan', true)]
     return [kind === 'receipt' ? 'Struk Penjualan' : 'Detail Transaksi', <><div className="flex items-center gap-3 pb-3"><Tile name={txIcon[t.type]} tone={isIn(t) ? 'mint' : 'rose'}/><div><strong>{kind === 'receipt' ? business.name : t.title}</strong><p className="subtitle">{t.id}</p></div></div>{row('Jenis transaksi', t.type)}{row('Tanggal', monthLabel(t.date,true))}{t.party && row(t.type === 'Pembelian' ? 'Supplier' : 'Pelanggan', t.party)}{t.category && row('Kategori', t.category)}{t.lines?.map(l => <div key={l.item}>{row(`${items.find(i => i.id === l.item)?.name || l.item} × ${units(l.qty)}`, rupiah(l.price * l.qty))}</div>)}{row('Total', rupiah(t.amount))}{row('Terbayar', rupiah(paid(t)))}{row('Sisa tagihan', rupiah(t.amount - paid(t)))}{row('Metode', t.method || 'Tunai')}{row('Status', <Badge tone={paid(t) < t.amount ? 'amber' : 'mint'}>{paid(t) < t.amount ? 'Belum lunas' : 'Lunas'}</Badge>)}<div className="flex flex-wrap gap-2 pt-4">{kind === 'receipt' ? <Btn secondary onClick={() => open('transaction', id)}>Kembali ke Detail</Btn> : <>{t.type === 'Penjualan' && <Btn secondary onClick={() => open('receipt', id)}>Lihat Struk</Btn>}{paid(t) < t.amount && <Btn onClick={() => open('payment', id)}>Catat Pembayaran</Btn>}</>}</div>{kind !== 'receipt' && t.type === 'Penjualan' && <DangerZone text="Stok dikembalikan dan transaksi dihapus dari laporan."><Btn danger onClick={() => open('correction', id)}>Batalkan Penjualan</Btn></DangerZone>}</>]
   }
   return null
