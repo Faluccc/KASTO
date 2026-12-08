@@ -24,6 +24,15 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
 - Tombol: `Btn` = satu aksi utama, `secondary` = aksi biasa, `danger` = aksi berisiko dengan garis merah, ditaruh di `DangerZone` di bawah, terpisah dari aksi biasa.
 - Ikon jenis persediaan: `itemIcon(type)` (daun = Bahan Baku, kotak = Produk Jadi, label harga = Barang Dagang).
 
+## Pola navigasi dan layar
+- Menu mengikuti jenis bisnis lewat `navFor(business.type)` di `navigation.ts` (dipakai sebagai `app.nav`): `main` (menu bawah), `more` (Menu KASTO), `record` (lembar Catat), `reports`. Perdagangan tidak punya Produksi, HPP, Laporan HPP.
+- Mencatat dari Beranda lewat tombol **Catat** (FAB) yang membuka lembar `add`. Layar lain tetap punya tombol "Catat …" di kepala halaman.
+- Angka di kartu ringkasan memakai `compactRupiah()` ("Rp 3,8 jt") dengan nilai lengkap untuk pembaca layar. Tabel dan laporan tetap `rupiah()` lengkap.
+- Periode: satu komponen `PeriodButton` (chip). Filter cepat: `FilterChips`; filter tambahan di lembar lewat `FilterButton` (menampilkan jumlah filter aktif). Jangan pakai `<select>` untuk filter daftar.
+- Aksi berisiko yang bisa dibalik memakai `doneUndoable(teks, revert)` agar toast menampilkan **Urungkan**.
+- Tombol kembali Android: lembar ditutup dulu, lalu kembali ke Beranda (sudah ditangani di `AppContext`).
+- Istilah keuangan dijelaskan lewat `Term` (ikon i) dengan teks di `src/glossary.ts`.
+
 ## Glosarium (penamaan UI)
 | Kata | Dipakai untuk | Contoh |
 |---|---|---|
