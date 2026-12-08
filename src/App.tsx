@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { initialItems, initialTransactions, rupiah, today, type Item, type Transaction, type Order, type Recipe } from './data'
+import { monthLabel, subDate, sum, units } from './lib/format'
+import { computeFinance, isIn, isOut, paid, periodChange as changeText, salesBy, unitsSold } from './lib/finance'
+import { averageCost, moveItem } from './lib/stock'
 
 const glyphs: Record<string, ReactNode> = {
   logo: <><path d="m4 8 8-4 8 4-8 4-8-4Z"/><path d="m4 12 8 4 8-4M4 16l8 4 8-4"/></>,
@@ -35,19 +38,6 @@ const businessNav = [['Penjualan', 'cart'], ['Pembelian', 'bag'], ['HPP', 'calc'
 const quick = [['Tambah Penjualan', 'cart', 'violet', 'sale'], ['Catat Pengeluaran', 'receipt', 'rose', 'expense'], ['Tambah Pembelian', 'bag', 'blue', 'purchase'], ['Buat Produksi', 'factory', 'mint', 'production']]
 const reportNames = ['Laba Rugi', 'Arus Kas', 'Neraca', 'Laporan Penjualan', 'Persediaan', 'Laporan HPP', 'Piutang', 'Utang']
 const txIcon: Record<string, string> = { Penjualan: 'cart', Pembelian: 'bag', Pemasukan: 'incoming', Pengeluaran: 'receipt', Transfer: 'arrows' }
-const monthLabel = (date: string, year = false) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) }).format(new Date(`${date}T12:00:00`))
-const isIn = (t: Transaction) => ['Penjualan', 'Pemasukan'].includes(t.type)
-const isOut = (t: Transaction) => ['Pembelian', 'Pengeluaran'].includes(t.type)
-const paid = (t: Transaction) => t.paid ?? t.amount
-const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
-const cashMovements = (t: Transaction): Transaction[] => {
-  if (!isIn(t) && !isOut(t)) return []
-  const payments = t.payments ?? []
-  const first = paid(t) - sum(payments.map(p => p.amount))
-  return [{ date: t.date, amount: first }, ...payments].filter(p => p.amount > 0).map(p => ({ ...t, date: p.date, paid: p.amount }))
-}
-const units = (value: number) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(value)
-const subDate = (n: number, from = today()) => { const d = new Date(`${from}T12:00:00`); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 function Badge({ children, tone = 'mint' }: { children: ReactNode; tone?: string }) { return <span className={`badge ${tone}`}>{children}</span> }
 function Tile({ name, tone }: { name: string; tone: string }) { return <span className={`icon-tile ${tone}`}><Icon name={name} /></span> }
@@ -148,33 +138,10 @@ export default function App() {
   const go = (target: string, category = 'Semua') => { setPage(target); setQuery(''); setFilter(category); setCustomerFilter(''); setProductFilter('Semua'); setChannelFilter('Semua'); setModal(null); window.scrollTo(0, 0) }
   const open = (kind: string, id?: string) => { setError(''); setModal({ kind, id }) }
   const done = (text: string) => { setModal(null); setError(''); setNotice(text) }
-  const inPeriod = (t: Transaction) => t.date >= start && t.date <= end
-  const current = transactions.filter(inPeriod)
-  const movements = transactions.flatMap(cashMovements)
-  const periodMovements = movements.filter(inPeriod)
-  const income = sum(periodMovements.filter(isIn).map(paid)), expenses = sum(periodMovements.filter(isOut).map(paid))
-  const sales = current.filter(t => t.type === 'Penjualan')
-  const revenue = sum(current.filter(t => isIn(t) && t.flow !== 'financing').map(t => t.amount))
-  const cogs = sum(sales.map(t => t.cost || 0))
-  const operations = sum(current.filter(t => t.type === 'Pengeluaran' && (!t.flow || t.flow === 'operation')).map(t => t.amount))
-  const net = revenue - cogs - operations
-  const cashEffect = (t: Transaction) => isIn(t) ? paid(t) : isOut(t) ? -paid(t) : 0
-  const cash = opening + sum(movements.filter(t => t.date <= today()).map(cashEffect))
-  const operatingCash = sum(periodMovements.filter(t => !t.flow || t.flow === 'operation').map(cashEffect))
-  const capex = sum(periodMovements.filter(t => t.flow === 'capex' && isOut(t)).map(paid))
-  const fcf = operatingCash - capex
-  const low = items.filter(i => i.qty <= i.min)
-  const receivables = transactions.filter(t => isIn(t) && paid(t) < t.amount)
-  const payables = transactions.filter(t => isOut(t) && paid(t) < t.amount)
-  const dueSoon = payables.filter(t => t.date <= today() && (!t.dueDate || t.dueDate <= subDate(-30)))
-  const dueTotal = sum(dueSoon.map(t => t.amount - paid(t)))
-  const availableCash = cash - dueTotal - reserve
-  const stockValue = sum(items.map(i => i.qty * i.cost))
-  const periodDays = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1
-  const previous = transactions.filter(t => t.date >= subDate(periodDays, start) && t.date < start)
-  const periodChange = (amount: number, base: number) => base ? `${amount >= base ? '+' : '−'}${units(Math.abs((amount - base) / base) * 100)}%` : '—'
+  const { inPeriod, current, periodMovements, income, expenses, sales, revenue, cogs, operations, net, cash, priorCash, operatingCash, capex, fcf, low, receivables, payables, dueSoon, dueTotal, availableCash, stockValue, previousNet } = computeFinance({ transactions, items, opening, reserve, start, end })
+  const periodChange = (amount: number, base: number) => changeText(amount, base, units)
   const greeting = new Date().getHours() < 11 ? 'Selamat pagi' : new Date().getHours() < 15 ? 'Selamat siang' : new Date().getHours() < 19 ? 'Selamat sore' : 'Selamat malam'
-  const move = (item: Item, delta: number, note: string, date = today(), cost = item.cost): Item => ({ ...item, qty: Math.round((item.qty + delta) * 10000) / 10000, cost, moves: [{ date, delta, note }, ...item.moves] })
+  const move = moveItem
   const matching = (text: string) => text.toLocaleLowerCase('id').includes(query.trim().toLocaleLowerCase('id'))
   const periodText = `${monthLabel(start)} – ${monthLabel(end, true)}`
   const txList = (list: Transaction[], full = false) => <div className="record-list">{!list.length ? <Empty title="Belum ada transaksi." text="Coba ubah filter atau catat transaksi baru."/> : list.map(t => <button className="record" key={t.id} onClick={() => open('transaction', t.id)}><Tile name={txIcon[t.type]} tone={isIn(t) ? 'mint' : t.type === 'Transfer' ? 'blue' : 'rose'}/><span className="record-text"><strong>{t.title}</strong><small>{t.type} · {monthLabel(t.date, full)}{full && t.party ? ` · ${t.party}` : ''}</small></span><span className="record-amount"><strong className={isIn(t) ? 'text-positive' : ''}>{isIn(t) ? '+' : isOut(t) ? '−' : ''}{rupiah(t.amount)}</strong><Badge tone={paid(t) < t.amount ? 'amber' : 'mint'}>{paid(t) < t.amount ? 'Belum lunas' : 'Selesai'}</Badge></span></button>)}</div>
@@ -255,15 +222,8 @@ export default function App() {
       </>
     }
     if (reportNames.includes(page)) {
-      const priorCash = opening + sum(movements.filter(t => t.date < start).map(cashEffect))
-      const previousNet = sum(previous.filter(t => isIn(t) && t.flow !== 'financing').map(t => t.amount)) - sum(previous.filter(t => t.type === 'Pengeluaran' && (!t.flow || t.flow === 'operation')).map(t => t.amount)) - sum(previous.filter(t => t.type === 'Penjualan').map(t => t.cost || 0))
-      const dimension = (key: (t: Transaction) => string) => {
-        const totals = new Map<string, number>()
-        sales.forEach(t => { const k = key(t); totals.set(k, (totals.get(k) || 0) + t.amount) })
-        return [...totals.entries()].sort((a, b) => b[1] - a[1])
-      }
-      const best = new Map<string, number>()
-      sales.forEach(t => (t.lines || (t.item ? [{ item: t.item, qty: t.qty || 0 }] : [])).forEach(l => best.set(l.item, (best.get(l.item) || 0) + l.qty)))
+      const dimension = (key: (t: Transaction) => string) => salesBy(sales, key)
+      const best = unitsSold(sales)
       const lists = page === 'Piutang' ? receivables.filter(inPeriod) : page === 'Utang' ? payables.filter(inPeriod) : page === 'Laporan Penjualan' ? sales : page === 'Arus Kas' ? transactions.filter(t => periodMovements.some(m => m.id === t.id)) : current
       return <>{!embedded && pageHead(page, page === 'Neraca' ? 'Posisi bisnis saat ini, bukan saldo historis untuk periode terpilih.' : 'Tinjau ringkasan dan rincian catatan bisnis.', periodsButton)}
         {page === 'Laba Rugi' && reportStats([['Pendapatan', rupiah(revenue)], ['Harga pokok penjualan', rupiah(cogs)], ['Laba kotor', rupiah(revenue - cogs)], ['Beban operasional', rupiah(operations)], ['Laba bersih', rupiah(net)], ...(!embedded ? [['vs. periode sebelumnya', periodChange(net, previousNet)] as [string, string]] : [])])}
@@ -323,7 +283,7 @@ export default function App() {
     if (['sale','purchase','pos'].includes(kind)) return [kind === 'purchase' ? 'Tambah Pembelian' : kind === 'pos' ? 'Kasir / POS' : 'Tambah Penjualan', <Commerce key={kind} kind={kind} items={items} partners={partners} cancel={() => setModal(null)} save={entry => {
       const purchase = kind === 'purchase'
       const newId = `${purchase ? 'PBL' : 'PJL'}-${Date.now()}`
-      setItems(prev => prev.map(i => { const l = entry.lines?.find(a => a.item === i.id); return !l ? i : move(i, l.qty * (purchase ? 1 : -1), newId, entry.date, purchase ? (i.qty * i.cost + l.qty * l.price) / (i.qty + l.qty) : i.cost) }))
+      setItems(prev => prev.map(i => { const l = entry.lines?.find(a => a.item === i.id); return !l ? i : move(i, l.qty * (purchase ? 1 : -1), newId, entry.date, purchase ? averageCost(i, l.qty, l.qty * l.price) : i.cost) }))
       setTransactions(prev => [{ ...entry, id: newId }, ...prev]); open('transaction', newId); setNotice(purchase ? 'Pembelian tersimpan dan stok diperbarui.' : 'Penjualan berhasil dicatat.')
     }}/>]
     if (['transaction','receipt','payment','correction'].includes(kind) && transaction) {
@@ -341,7 +301,7 @@ export default function App() {
         if (materials.some(m => m.qty > (items.find(i => i.id === m.item)?.qty || 0))) return setError('Stok bahan tidak cukup untuk pemakaian ini.')
         const materialCost = sum(materials.map(m => m.qty * (items.find(i => i.id === m.item)?.cost || 0)))
         const total = materialCost + n('labor') + n('overhead'), good = n('good')
-        setItems(prev => prev.map(i => { const m = materials.find(a => a.item === i.id); return m ? move(i,-m.qty,order.id) : i.id === order.product && good ? move(i,good,order.id,today(),(i.qty * i.cost + total) / (i.qty + good)) : i }))
+        setItems(prev => prev.map(i => { const m = materials.find(a => a.item === i.id); return m ? move(i,-m.qty,order.id) : i.id === order.product && good ? move(i,good,order.id,today(),averageCost(i, good, total)) : i }))
         setOrders(prev => prev.map(o => o.id === id ? { ...o, date: today(), status:'Selesai', materials, materialCost, total, good, defect: n('defect'), waste: n('waste'), labor: n('labor'), overhead: n('overhead') } : o)); open('order', id); setNotice('Produksi selesai. Stok dan HPP sudah diperbarui.')
       }, 'Selesaikan Produksi')]
       return [kind === 'hpp' ? 'Rincian HPP' : 'Detail Produksi', <><div className="flex items-center gap-3 pb-2"><Tile name="factory" tone="mint"/><div><strong>{product?.name}</strong><p className="subtitle">{order.id}</p></div></div>{row('Status', order.status)}{row('Target produksi', order.target)}{order.status === 'Selesai' && <>{row('Unit bagus', order.good)}{row('Unit cacat', order.defect)}{row('Unit terbuang', order.waste)}{row('Output aktual', (order.good || 0) + (order.defect || 0) + (order.waste || 0))}{row('Biaya bahan baku', rupiah(order.materialCost || 0))}{row('Tenaga kerja langsung', rupiah(order.labor || 0))}{row('Overhead produksi', rupiah(order.overhead || 0))}{row('Total biaya produksi', rupiah(order.total || 0))}{row('Biaya per unit bagus', order.good ? rupiah((order.total || 0) / order.good) : '—')}</>}<h3 className="mt-5 font-bold">Pemakaian Bahan</h3>{order.materials.map(m => { const raw = items.find(i => i.id === m.item); return <div key={m.item}>{row(raw?.name || m.item, `${units(m.qty)} ${raw?.unit || ''}`)}</div> })}<div className="flex flex-wrap gap-2 pt-4">{order.status === 'Direncanakan' && <Btn onClick={() => { setOrders(prev => prev.map(o => o.id === id ? { ...o, status:'Berjalan' } : o)); setNotice('Produksi dimulai.') }}>Mulai Produksi</Btn>}{order.status === 'Berjalan' && <Btn onClick={() => open('execute',id)}>Catat Hasil</Btn>}{order.status === 'Selesai' && kind !== 'hpp' && <Btn onClick={() => open('hpp',id)}>Lihat HPP</Btn>}<Btn secondary onClick={() => go('Produksi')}>Riwayat Produksi</Btn></div></>]
