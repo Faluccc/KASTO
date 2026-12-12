@@ -133,4 +133,4 @@ export function toCsv(table: ExportTable) {
 export const shareText = (table: ExportTable) => [`*${table.title}*`, table.period, '', ...table.summary.map(s => `• ${s}`), '', 'Dibuat dengan KASTO'].join('\n')
 
 /** Nama file aman, misalnya "KASTO-Laba-Rugi-2026-06-30.pdf". */
-export const exportFileName = (report: string, date: string, ext: 'pdf' | 'csv') => `KASTO-${report.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}-${date}.${ext}`
+export const exportFileName = (report: string, date: string, ext: 'pdf' | 'csv' | 'xlsx') => `KASTO-${report.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}-${date}.${ext}`

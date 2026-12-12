@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { today } from '../data'
 import { Btn } from '../components/ui'
-import { exportFileName, reportExport, shareText, toCsv } from '../lib/export'
+import { exportFileName, reportExport, shareText } from '../lib/export'
+import { toXlsx, XLSX_MIME } from '../lib/xlsx'
 import { nativeApp, toBase64 } from '../lib/native'
 import { useApp } from '../state/AppContext'
 
@@ -41,7 +42,8 @@ export function ExportPanel({ report }: { report: string }) {
     finally { setBusy(false) }
   }
   const pdf = async () => new File([await (await import('../lib/pdf')).reportPdf(table, date)], exportFileName(report, date, 'pdf'), { type: 'application/pdf' })
-  const csv = () => new File(['﻿' + toCsv(table)], exportFileName(report, date, 'csv'), { type: 'text/csv' })
+  // File Excel asli (.xlsx): kolom rapi di Excel, WPS, dan Google Sheets di HP. CSV sering menjadi satu kolom.
+  const excel = () => new File([toXlsx(table)], exportFileName(report, date, 'xlsx'), { type: XLSX_MIME })
   // Di aplikasi Android: lewat jembatan KastoAndroid (src/lib/native.ts). Di browser: Web Share API.
   const shareFile = async (file: File) => {
     const text = `${table.title}, ${table.period}`
@@ -71,10 +73,10 @@ export function ExportPanel({ report }: { report: string }) {
     <div className="export-actions">
       {shareFiles && <Btn icon="share" disabled={busy} onClick={() => run(async () => shareFile(await pdf()))}>Bagikan PDF</Btn>}
       {shareFiles ? <Btn secondary icon="download" disabled={busy} onClick={() => save(pdf)}>Unduh PDF</Btn> : <Btn icon="download" disabled={busy} onClick={() => save(pdf)}>Unduh PDF</Btn>}
-      <Btn secondary icon={shareFiles ? 'share' : 'download'} disabled={busy} onClick={() => shareFiles ? share(csv()) : save(csv)}>{shareFiles ? 'Bagikan Excel (CSV)' : 'Unduh Excel (CSV)'}</Btn>
+      <Btn secondary icon={shareFiles ? 'share' : 'download'} disabled={busy} onClick={() => shareFiles ? share(excel()) : save(excel)}>{shareFiles ? 'Bagikan Excel' : 'Unduh Excel'}</Btn>
       <Btn secondary icon="message" disabled={busy} onClick={sendText}>Kirim ringkasan ke WhatsApp</Btn>
     </div>
-    <p className="text-caption text-muted">PDF berisi ringkasan dan tabel lengkap. File CSV bisa dibuka di Excel, Google Sheets, atau WPS; angkanya tanpa titik ribuan agar bisa dijumlah.</p>
+    <p className="text-caption text-muted">PDF berisi ringkasan dan tabel lengkap. File Excel bisa dibuka di Excel, WPS, atau Google Sheets; angkanya tetap angka sehingga bisa dijumlah.</p>
     <p className={`text-caption ${status?.tone === 'error' ? 'text-danger' : 'text-ink-soft'}`} role="status" aria-live="polite">{status?.text}</p>
   </div>
 }
