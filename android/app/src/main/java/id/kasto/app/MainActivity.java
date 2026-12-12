@@ -21,6 +21,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.window.OnBackInvokedDispatcher;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -47,6 +48,7 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
         keepClearOfSystemBars(root);
+        registerBack();
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -115,10 +117,22 @@ public class MainActivity extends Activity {
     }
 
     /** Tombol kembali: diteruskan ke riwayat halaman (aplikasi menutup lembar dulu, lalu ke Beranda), baru keluar. */
-    @Override
-    public void onBackPressed() {
+    private void handleBack() {
         if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        else finish();
+    }
+
+    /** Android 13+: onBackPressed tidak lagi dipanggil untuk aplikasi yang menargetkan Android 16, jadi pakai callback. */
+    private void registerBack() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        handleBack();
     }
 
     @Override

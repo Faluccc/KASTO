@@ -7,7 +7,8 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="false"
-        android:theme="@style/Theme.Kasto">
+        android:theme="@style/Theme.Kasto"
+        android:enableOnBackInvokedCallback="true">
 
         <activity
             android:name=".MainActivity"
