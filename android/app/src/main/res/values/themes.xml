@@ -1,0 +1,14 @@
+<resources>
+    <!-- Warna mengikuti token di src/index.css: primary #5141db, surface #ffffff. -->
+    <color name="kasto_primary">#5141DB</color>
+    <color name="kasto_surface">#FFFFFF</color>
+    <style name="Theme.Kasto" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/kasto_primary</item>
+        <item name="android:colorAccent">@color/kasto_primary</item>
+        <item name="android:windowBackground">@color/kasto_surface</item>
+        <item name="android:statusBarColor">@color/kasto_surface</item>
+        <item name="android:navigationBarColor">@color/kasto_surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

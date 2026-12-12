@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
     "preview": "vite preview",
-    "format": "oxfmt"
+    "format": "oxfmt",
+    "build:android": "vite build --outDir android/app/src/main/assets/www --emptyOutDir",
+    "apk": "pnpm build:android && cd android && gradlew assembleDebug"
   },
   "dependencies": {
     "jspdf": "^4.2.1",

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { today } from '../data'
 import { Btn } from '../components/ui'
 import { exportFileName, reportExport, shareText, toCsv } from '../lib/export'
+import { nativeApp, toBase64 } from '../lib/native'
 import { useApp } from '../state/AppContext'
 
 type Status = { tone: 'info' | 'error'; text: string } | null
@@ -30,7 +31,7 @@ export function ExportPanel({ report }: { report: string }) {
   const [busy, setBusy] = useState(false)
   const table = reportExport(report, finance, { business: business.name, start, end })
   if (!table) return <p className="subtitle">Laporan ini belum bisa diekspor.</p>
-  const shareFiles = canShareFiles()
+  const shareFiles = nativeApp ? nativeApp.canShareFiles() : canShareFiles()
   const date = today()
 
   const run = async (task: () => Promise<string>) => {
@@ -41,10 +42,21 @@ export function ExportPanel({ report }: { report: string }) {
   }
   const pdf = async () => new File([await (await import('../lib/pdf')).reportPdf(table, date)], exportFileName(report, date, 'pdf'), { type: 'application/pdf' })
   const csv = () => new File(['﻿' + toCsv(table)], exportFileName(report, date, 'csv'), { type: 'text/csv' })
-  const share = (file: File) => run(async () => { await navigator.share({ files: [file], title: table.title, text: `${table.title}, ${table.period}` }); return 'Laporan dibagikan.' })
-  const save = (make: () => Promise<File> | File) => run(async () => { const file = await make(); download(file, file.name); return `${file.name} diunduh. Cari di folder Unduhan.` })
+  // Di aplikasi Android: lewat jembatan KastoAndroid (src/lib/native.ts). Di browser: Web Share API.
+  const shareFile = async (file: File) => {
+    const text = `${table.title}, ${table.period}`
+    if (nativeApp) { if (!nativeApp.shareFile(file.name, file.type, await toBase64(file), text)) throw new Error('share'); return 'Pilih aplikasi untuk membagikan. File juga tersimpan di Download/KASTO.' }
+    await navigator.share({ files: [file], title: table.title, text }); return 'Laporan dibagikan.'
+  }
+  const share = (file: File) => run(() => shareFile(file))
+  const save = (make: () => Promise<File> | File) => run(async () => {
+    const file = await make()
+    if (nativeApp) { const message = nativeApp.saveFile(file.name, file.type, await toBase64(file)); if (!message) throw new Error('save'); return message }
+    download(file, file.name); return `${file.name} diunduh. Cari di folder Unduhan.`
+  })
   const sendText = () => run(async () => {
     const text = shareText(table)
+    if (nativeApp) { nativeApp.shareText(table.title, text); return 'Pilih WhatsApp di lembar Bagikan.' }
     if (typeof navigator.share === 'function') { await navigator.share({ title: table.title, text }); return 'Ringkasan dibagikan.' }
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
     return 'WhatsApp dibuka di tab baru.'
@@ -57,7 +69,7 @@ export function ExportPanel({ report }: { report: string }) {
       <ul>{table.summary.map(line => <li key={line}>{line}</li>)}</ul>
     </div>
     <div className="export-actions">
-      {shareFiles && <Btn icon="share" disabled={busy} onClick={() => run(async () => { const file = await pdf(); await navigator.share({ files: [file], title: table.title, text: `${table.title}, ${table.period}` }); return 'Laporan dibagikan.' })}>Bagikan PDF</Btn>}
+      {shareFiles && <Btn icon="share" disabled={busy} onClick={() => run(async () => shareFile(await pdf()))}>Bagikan PDF</Btn>}
       {shareFiles ? <Btn secondary icon="download" disabled={busy} onClick={() => save(pdf)}>Unduh PDF</Btn> : <Btn icon="download" disabled={busy} onClick={() => save(pdf)}>Unduh PDF</Btn>}
       <Btn secondary icon={shareFiles ? 'share' : 'download'} disabled={busy} onClick={() => shareFiles ? share(csv()) : save(csv)}>{shareFiles ? 'Bagikan Excel (CSV)' : 'Unduh Excel (CSV)'}</Btn>
       <Btn secondary icon="message" disabled={busy} onClick={sendText}>Kirim ringkasan ke WhatsApp</Btn>

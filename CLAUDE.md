@@ -78,3 +78,10 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
 - Jangan mengubah perilaku perhitungan keuangan tanpa tes yang membuktikannya.
 - Buat commit kecil per perubahan logis dengan pesan yang jelas.
 - Prototipe ini tidak punya backend. Data hanya ada di state selama halaman terbuka.
+
+## Aplikasi Android (APK)
+- `android/`: proyek Android pembungkus WebView (Java, tanpa AndroidX/Kotlin, tanpa dependensi npm). `MainActivity` menyajikan hasil build web dari `assets/www` lewat `https://appassets.androidplatform.net/` (berjalan offline), meneruskan tombol kembali ke riwayat halaman, dan membuka tautan luar (WhatsApp) di aplikasi lain.
+- Jembatan JS `KastoAndroid` (tipe di `src/lib/native.ts`): simpan file laporan ke Download/KASTO dan buka lembar Bagikan Android. Di browser biasa jembatan ini tidak ada dan aplikasi memakai cara web.
+- Build: `pnpm apk` (= `pnpm build:android` lalu `gradlew assembleDebug` di `android/`). Hasil: `android/app/build/outputs/apk/debug/app-debug.apk`. Butuh JDK dari Android Studio (`JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr`) dan Android SDK dengan lisensi yang sudah disetujui pemilik.
+- Versi: AGP 9.5.3, Gradle 9.9.4, compileSdk/targetSdk 36, minSdk 26 (Android 8). Naikkan `versionCode` di `android/app/build.gradle` setiap rilis.
+- APK debug ditandatangani kunci debug (untuk dipasang langsung). Rilis ke Play Store butuh keystore rilis milik pemilik; belum dibuat.
