@@ -14,10 +14,32 @@ android {
         versionName '1.0'
     }
 
+    // Dua edisi yang bisa dipasang berdampingan di satu HP:
+    // - demo  : id.kasto.app (sudah terpasang sebelumnya), berisi data contoh, nama "KASTO Demo".
+    // - usaha : id.kasto.usaha, benar-benar kosong untuk dipakai sungguhan, nama "KASTO".
+    // Aset web tiap edisi ada di src/<edisi>/assets/www (dibuat oleh pnpm build:android:<edisi>).
+    flavorDimensions = ['edisi']
+    productFlavors {
+        demo {
+            dimension 'edisi'
+            applicationId 'id.kasto.app'
+            resValue 'string', 'app_name', 'KASTO Demo'
+        }
+        usaha {
+            dimension 'edisi'
+            applicationId 'id.kasto.usaha'
+            resValue 'string', 'app_name', 'KASTO'
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
         }
+    }
+
+    buildFeatures {
+        resValues true
     }
 
     compileOptions {

@@ -10,8 +10,9 @@
     "test": "node --test \"src/**/*.test.ts\"",
     "preview": "vite preview",
     "format": "oxfmt",
-    "build:android": "vite build --outDir android/app/src/main/assets/www --emptyOutDir",
-    "apk": "pnpm build:android && cd android && gradlew assembleDebug"
+    "apk": "pnpm build:android:demo && pnpm build:android:usaha && cd android && gradlew assembleDebug",
+    "build:android:demo": "vite build --outDir android/app/src/demo/assets/www --emptyOutDir",
+    "build:android:usaha": "vite build --mode usaha --outDir android/app/src/usaha/assets/www --emptyOutDir"
   },
   "dependencies": {
     "jspdf": "^4.2.1",

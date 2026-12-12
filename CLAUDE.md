@@ -77,11 +77,14 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
 - Setiap perubahan harus lolos `npm run build` dan typecheck sebelum dianggap selesai.
 - Jangan mengubah perilaku perhitungan keuangan tanpa tes yang membuktikannya.
 - Buat commit kecil per perubahan logis dengan pesan yang jelas.
-- Prototipe ini tidak punya backend. Data hanya ada di state selama halaman terbuka.
+- Belum ada backend. Data usaha disimpan di perangkat (IndexedDB) lewat `src/lib/persist.ts` dan tetap ada setelah aplikasi ditutup; hilang bila aplikasi di-uninstall atau datanya dihapus. Ubah bentuk `SavedData` hanya dengan menaikkan `SAVE_VERSION` dan menambah migrasi di `parseSaved` (teruji di `persist.test.ts`).
 
 ## Aplikasi Android (APK)
 - `android/`: proyek Android pembungkus WebView (Java, tanpa AndroidX/Kotlin, tanpa dependensi npm). `MainActivity` menyajikan hasil build web dari `assets/www` lewat `https://appassets.androidplatform.net/` (berjalan offline), meneruskan tombol kembali ke riwayat halaman, dan membuka tautan luar (WhatsApp) di aplikasi lain.
 - Jembatan JS `KastoAndroid` (tipe di `src/lib/native.ts`): simpan file laporan ke Download/KASTO dan buka lembar Bagikan Android. Di browser biasa jembatan ini tidak ada dan aplikasi memakai cara web.
-- Build: `pnpm apk` (= `pnpm build:android` lalu `gradlew assembleDebug` di `android/`). Hasil: `android/app/build/outputs/apk/debug/app-debug.apk`. Butuh JDK dari Android Studio (`JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr`) dan Android SDK dengan lisensi yang sudah disetujui pemilik.
+- Dua edisi (`src/edition.ts`, Gradle `productFlavors`), bisa dipasang berdampingan:
+  - **usaha** (`id.kasto.usaha`, nama "KASTO"): benar-benar kosong; pertama kali dibuka langsung ke isian Profil Bisnis lalu saldo kas awal. Data contoh dan alur awal disembunyikan agar data asli tidak tertimpa.
+  - **demo** (`id.kasto.app`, nama "KASTO Demo"): berisi data contoh. `pnpm dev` juga edisi demo; `vite --mode usaha` untuk mencoba edisi usaha.
+- Build: `pnpm apk` (build web kedua edisi ke `android/app/src/<edisi>/assets/www`, lalu `gradlew assembleDebug`). Hasil: `android/app/build/outputs/apk/<edisi>/debug/app-<edisi>-debug.apk`. Butuh JDK dari Android Studio (`JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr`) dan Android SDK dengan lisensi yang sudah disetujui pemilik.
 - Versi: AGP 9.5.3, Gradle 9.9.4, compileSdk/targetSdk 36, minSdk 26 (Android 8). Naikkan `versionCode` di `android/app/build.gradle` setiap rilis.
 - APK debug ditandatangani kunci debug (untuk dipasang langsung). Rilis ke Play Store butuh keystore rilis milik pemilik; belum dibuat.

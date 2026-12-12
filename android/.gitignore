@@ -5,4 +5,4 @@ local.properties
 .idea/
 *.iml
 # Hasil build web disalin saat build (pnpm build:android), bukan sumber.
-app/src/main/assets/www/
+app/src/*/assets/www/

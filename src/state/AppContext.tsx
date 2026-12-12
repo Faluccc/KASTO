@@ -3,6 +3,8 @@ import { initialItems, initialTransactions, today, type Budget, type Order, type
 import { computeFinance } from '../lib/finance'
 import { monthLabel, subDate } from '../lib/format'
 import { navFor } from '../navigation'
+import { startsEmpty } from '../edition'
+import { loadRaw, parseSaved, requestPersistence, saveRaw, serialize, type SavedData } from '../lib/persist'
 
 export type Modal = { kind: string; id?: string }
 export type FormReader = (v: (key: string) => string, n: (key: string) => number) => void
@@ -13,17 +15,19 @@ const sampleOpening = 11015000
 const sampleReserve = 2500000
 const sampleBudget: Budget = { sales: 20000000, spending: { Operasional: 4000000, 'Bahan baku': 6000000 } }
 const noBudget: Budget = { sales: 0, spending: {} }
+const sampleBusiness = { name: '21 Snack Batam', category: 'Makanan & Minuman', type: 'Hybrid', address: 'Batam, Kepulauan Riau', phone: '081234567321' }
+const blankBusiness = { name: '', category: '', type: 'Hybrid', address: '', phone: '' }
 
 /** Semua state aplikasi, aksi navigasi, dan angka keuangan turunan. Dipakai sekali di App. */
 export function useKastoState() {
   const [page, setPage] = useState('Beranda')
-  const [items, setItems] = useState(initialItems)
-  const [transactions, setTransactions] = useState(initialTransactions)
-  const [business, setBusiness] = useState({ name: '21 Snack Batam', category: 'Makanan & Minuman', type: 'Hybrid', address: 'Batam, Kepulauan Riau', phone: '081234567321' })
-  const [owner, setOwner] = useState('Rizky Pratama')
-  const [opening, setOpening] = useState(sampleOpening)
-  const [reserve, setReserve] = useState(sampleReserve)
-  const [budget, setBudget] = useState<Budget>(sampleBudget)
+  const [items, setItems] = useState(startsEmpty ? [] : initialItems)
+  const [transactions, setTransactions] = useState(startsEmpty ? [] : initialTransactions)
+  const [business, setBusiness] = useState(startsEmpty ? blankBusiness : sampleBusiness)
+  const [owner, setOwner] = useState(startsEmpty ? '' : 'Rizky Pratama')
+  const [opening, setOpening] = useState(startsEmpty ? 0 : sampleOpening)
+  const [reserve, setReserve] = useState(startsEmpty ? 0 : sampleReserve)
+  const [budget, setBudget] = useState<Budget>(startsEmpty ? noBudget : sampleBudget)
   const [modal, setModal] = useState<Modal | null>(null)
   const [notice, setNotice] = useState('')
   /** Aksi Urungkan untuk toast terakhir (mis. setelah membatalkan penjualan). */
@@ -38,9 +42,9 @@ export function useKastoState() {
   const [productFilter, setProductFilter] = useState('Semua')
   const [start, setStart] = useState(subDate(29))
   const [end, setEnd] = useState(today())
-  const [recipes, setRecipes] = useState<Recipe[]>(sampleRecipes)
+  const [recipes, setRecipes] = useState<Recipe[]>(startsEmpty ? [] : sampleRecipes)
   const [orders, setOrders] = useState<Order[]>([])
-  const [partners, setPartners] = useState(samplePartners)
+  const [partners, setPartners] = useState(startsEmpty ? [] : samplePartners)
   const [online, setOnline] = useState(navigator.onLine)
   const [prefs, setPrefs] = useState({ units: 'pcs, kg, liter', categories: 'Penjualan, Bahan baku, Operasional' })
   useEffect(() => {
@@ -49,6 +53,51 @@ export function useKastoState() {
     window.addEventListener('offline', update)
     return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update) }
   }, [])
+  // Penyimpanan di perangkat (src/lib/persist.ts): dibaca sekali saat dibuka, lalu disimpan setiap ada perubahan.
+  /** false sampai data tersimpan selesai dibaca; layar belum ditampilkan agar tidak berkedip. */
+  const [loaded, setLoaded] = useState(false)
+  /** Waktu terakhir data tersimpan (ISO), atau '' bila belum pernah. */
+  const [savedAt, setSavedAt] = useState('')
+  /** Data tersimpan ada tetapi tidak terbaca: jangan ditimpa. */
+  const [saveBlocked, setSaveBlocked] = useState(false)
+  const data: SavedData = { items, transactions, recipes, orders, partners, business, owner, opening, reserve, budget, prefs }
+  useEffect(() => {
+    let active = true
+    loadRaw().then(raw => {
+      if (!active) return
+      const saved = parseSaved(raw)
+      if (saved) {
+        const d = saved.data
+        setItems(d.items); setTransactions(d.transactions); setRecipes(d.recipes); setOrders(d.orders); setPartners(d.partners)
+        setBusiness(d.business); setOwner(d.owner); setOpening(d.opening); setReserve(d.reserve); setBudget(d.budget); setPrefs(d.prefs)
+        setSavedAt(saved.savedAt)
+      } else if (raw) {
+        setSaveBlocked(true)
+        setNotice('Data tersimpan tidak bisa dibaca. Catatan baru belum disimpan agar data lama tidak tertimpa.')
+      } else if (startsEmpty) {
+        setModal({ kind: 'setup' })
+      }
+      setLoaded(true)
+      void requestPersistence()
+    })
+    return () => { active = false }
+  }, [])
+  const pending = useRef('')
+  const flush = () => { const text = pending.current; if (!text) return; pending.current = ''; void saveRaw(text).then(ok => { if (ok) setSavedAt(new Date().toISOString()); else setNotice('Data gagal disimpan. Ruang penyimpanan HP mungkin penuh.') }) }
+  useEffect(() => {
+    if (!loaded || saveBlocked) return
+    pending.current = serialize(data)
+    const timer = window.setTimeout(flush, 400)
+    return () => clearTimeout(timer)
+  }, [loaded, saveBlocked, items, transactions, recipes, orders, partners, business, owner, opening, reserve, budget, prefs])
+  // Simpan segera saat aplikasi ditinggalkan (pindah aplikasi, layar mati, ditutup).
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden') flush() }
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', flush)
+    return () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', flush) }
+  }, [])
+
   useEffect(() => {
     if (!notice) { setUndo(null); return }
     // Toast dengan Urungkan tampil lebih lama agar sempat ditekan.
@@ -109,7 +158,7 @@ export function useKastoState() {
     modal, setModal, notice, setNotice, undo, runUndo, doneUndoable, error, setError, query, setQuery, filter, setFilter, reportMode, setReportMode, customerFilter, setCustomerFilter,
     channelFilter, setChannelFilter, productFilter, setProductFilter, start, setStart, end, setEnd, recipes, setRecipes,
     orders, setOrders, partners, setPartners, online, setOnline, prefs, setPrefs,
-    nav, loadSample, startEmpty, go, open, done, onForm, finance, greeting, matching, periodText,
+    nav, loadSample, startEmpty, loaded, savedAt, go, open, done, onForm, finance, greeting, matching, periodText,
   }
 }
 export type AppState = ReturnType<typeof useKastoState>
