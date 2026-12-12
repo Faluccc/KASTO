@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { initialItems, initialTransactions } from '../data.ts'
-import { byteSize, parseSaved, SAVE_VERSION, serialize, type SavedData } from './persist.ts'
+import { backupFileName, backupSummary, byteSize, daysSinceBackup, needsBackup, parseSaved, SAVE_VERSION, serialize, type SavedData } from './persist.ts'
 
 const data: SavedData = {
   items: initialItems, transactions: initialTransactions, recipes: [], orders: [], partners: [{ name: 'UD Uji', type: 'Supplier' }],
@@ -26,5 +26,26 @@ describe('Penyimpanan data', () => {
   it('ukuran per transaksi kecil (perkiraan kapasitas)', () => {
     const one = byteSize(JSON.stringify(initialTransactions[0]))
     assert.ok(one < 600, `${one} byte`)
+  })
+})
+
+describe('Cadangan data', () => {
+  it('file cadangan bisa dipulihkan persis dan diringkas', () => {
+    const back = parseSaved(serialize({ ...data, lastBackup: '2026-12-10' }))!
+    assert.equal(back.data.lastBackup, '2026-12-10')
+    assert.deepEqual(backupSummary(back.data), { business: '21 Snack Batam', owner: 'Rizky', transactions: initialTransactions.length, items: initialItems.length, recipes: 0, orders: 0, partners: 1 })
+    assert.equal(backupFileName('2026-12-13'), 'KASTO-cadangan-2026-12-13.json')
+  })
+  it('file yang bukan cadangan KASTO ditolak', () => {
+    assert.equal(parseSaved('{"nama":"bukan cadangan"}'), null)
+    assert.equal(parseSaved('Laporan,Rp\n1,2'), null)
+  })
+  it('pengingat cadangan: setelah 7 hari, atau belum pernah padahal sudah ada catatan', () => {
+    assert.equal(daysSinceBackup(undefined, '2026-12-13'), null)
+    assert.equal(daysSinceBackup('2026-12-06', '2026-12-13'), 7)
+    assert.equal(needsBackup({ transactions: [], items: [], lastBackup: undefined }, '2026-12-13'), false)
+    assert.equal(needsBackup({ ...data, lastBackup: undefined }, '2026-12-13'), true)
+    assert.equal(needsBackup({ ...data, lastBackup: '2026-12-07' }, '2026-12-13'), false)
+    assert.equal(needsBackup({ ...data, lastBackup: '2026-12-06' }, '2026-12-13'), true)
   })
 })

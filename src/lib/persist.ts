@@ -13,6 +13,8 @@ export type Prefs = { units: string; categories: string }
 export type SavedData = {
   items: Item[]; transactions: Transaction[]; recipes: Recipe[]; orders: Order[]; partners: Partner[]
   business: Business; owner: string; opening: number; reserve: number; budget: Budget; prefs: Prefs
+  /** Tanggal cadangan terakhir dibuat (YYYY-MM-DD). Opsional: data lama tidak punya. */
+  lastBackup?: string
 }
 
 /** Naikkan bila bentuk data berubah, lalu tambahkan migrasi di parseSaved. */
@@ -97,3 +99,33 @@ export async function storageEstimate(): Promise<{ usage: number; quota: number;
 
 /** Ukuran teks dalam byte (UTF-8). */
 export const byteSize = (text: string) => new TextEncoder().encode(text).length
+
+// Cadangan ke file: isi file sama dengan yang disimpan di perangkat (serialize), jadi bisa dipulihkan
+// dengan parseSaved. File bisa dipindah ke HP lain, Google Drive, atau WhatsApp.
+
+export const backupFileName = (date: string) => `KASTO-cadangan-${date}.json`
+
+/** Ringkasan isi cadangan untuk ditampilkan sebelum dipulihkan. */
+export const backupSummary = (data: SavedData) => ({
+  business: data.business.name || 'Tanpa nama usaha',
+  owner: data.owner,
+  transactions: data.transactions.length,
+  items: data.items.length,
+  recipes: data.recipes.length,
+  orders: data.orders.length,
+  partners: data.partners.length,
+})
+
+/** Hari sejak cadangan terakhir (tanggal YYYY-MM-DD), atau null bila belum pernah. */
+export function daysSinceBackup(lastBackup: string | undefined, today: string) {
+  if (!lastBackup) return null
+  return Math.max(0, Math.round((Date.parse(today) - Date.parse(lastBackup)) / 86_400_000))
+}
+
+/** Ingatkan mencadangkan bila sudah ada catatan dan belum dicadangkan dalam 7 hari. */
+export const BACKUP_REMINDER_DAYS = 7
+export function needsBackup(data: Pick<SavedData, 'transactions' | 'items' | 'lastBackup'>, today: string) {
+  if (!data.transactions.length && !data.items.length) return false
+  const days = daysSinceBackup(data.lastBackup, today)
+  return days === null || days >= BACKUP_REMINDER_DAYS
+}

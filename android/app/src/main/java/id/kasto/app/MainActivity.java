@@ -15,6 +15,8 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -38,7 +40,10 @@ import java.io.OutputStream;
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + HOST + "/index.html";
+    private static final int PICK_FILE = 41;
     private WebView web;
+    /** Callback pemilih file yang sedang menunggu (tombol Pilih File Cadangan). */
+    private ValueCallback<Uri[]> pendingPick;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,6 +81,22 @@ public class MainActivity extends Activity {
                 Uri url = request.getUrl();
                 if (HOST.equals(url.getHost())) return false;
                 openOutside(url);
+                return true;
+            }
+        });
+        // <input type="file"> di WebView butuh pemilih file dari aplikasi (dipakai untuk memulihkan cadangan).
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (pendingPick != null) pendingPick.onReceiveValue(null);
+                pendingPick = callback;
+                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                try {
+                    startActivityForResult(pick, PICK_FILE);
+                } catch (ActivityNotFoundException e) {
+                    pendingPick = null;
+                    return false;
+                }
                 return true;
             }
         });
@@ -133,6 +154,16 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         handleBack();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_FILE || pendingPick == null) return;
+        Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
+        pendingPick.onReceiveValue(uri == null ? null : new Uri[] { uri });
+        pendingPick = null;
     }
 
     @Override

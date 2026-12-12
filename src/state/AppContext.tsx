@@ -60,16 +60,21 @@ export function useKastoState() {
   const [savedAt, setSavedAt] = useState('')
   /** Data tersimpan ada tetapi tidak terbaca: jangan ditimpa. */
   const [saveBlocked, setSaveBlocked] = useState(false)
-  const data: SavedData = { items, transactions, recipes, orders, partners, business, owner, opening, reserve, budget, prefs }
+  /** Tanggal cadangan terakhir (YYYY-MM-DD), disimpan bersama data. */
+  const [lastBackup, setLastBackup] = useState<string | undefined>(undefined)
+  const data: SavedData = { items, transactions, recipes, orders, partners, business, owner, opening, reserve, budget, prefs, lastBackup }
+  /** Ganti semua data usaha (memuat data tersimpan atau memulihkan cadangan). */
+  const applyData = (d: SavedData) => {
+    setItems(d.items); setTransactions(d.transactions); setRecipes(d.recipes); setOrders(d.orders); setPartners(d.partners)
+    setBusiness(d.business); setOwner(d.owner); setOpening(d.opening); setReserve(d.reserve); setBudget(d.budget); setPrefs(d.prefs); setLastBackup(d.lastBackup)
+  }
   useEffect(() => {
     let active = true
     loadRaw().then(raw => {
       if (!active) return
       const saved = parseSaved(raw)
       if (saved) {
-        const d = saved.data
-        setItems(d.items); setTransactions(d.transactions); setRecipes(d.recipes); setOrders(d.orders); setPartners(d.partners)
-        setBusiness(d.business); setOwner(d.owner); setOpening(d.opening); setReserve(d.reserve); setBudget(d.budget); setPrefs(d.prefs)
+        applyData(saved.data)
         setSavedAt(saved.savedAt)
       } else if (raw) {
         setSaveBlocked(true)
@@ -89,7 +94,7 @@ export function useKastoState() {
     pending.current = serialize(data)
     const timer = window.setTimeout(flush, 400)
     return () => clearTimeout(timer)
-  }, [loaded, saveBlocked, items, transactions, recipes, orders, partners, business, owner, opening, reserve, budget, prefs])
+  }, [loaded, saveBlocked, items, transactions, recipes, orders, partners, business, owner, opening, reserve, budget, prefs, lastBackup])
   // Simpan segera saat aplikasi ditinggalkan (pindah aplikasi, layar mati, ditutup).
   useEffect(() => {
     const onHide = () => { if (document.visibilityState === 'hidden') flush() }
@@ -158,7 +163,7 @@ export function useKastoState() {
     modal, setModal, notice, setNotice, undo, runUndo, doneUndoable, error, setError, query, setQuery, filter, setFilter, reportMode, setReportMode, customerFilter, setCustomerFilter,
     channelFilter, setChannelFilter, productFilter, setProductFilter, start, setStart, end, setEnd, recipes, setRecipes,
     orders, setOrders, partners, setPartners, online, setOnline, prefs, setPrefs,
-    nav, loadSample, startEmpty, loaded, savedAt, go, open, done, onForm, finance, greeting, matching, periodText,
+    nav, loadSample, startEmpty, loaded, savedAt, data, applyData, lastBackup, setLastBackup, go, open, done, onForm, finance, greeting, matching, periodText,
   }
 }
 export type AppState = ReturnType<typeof useKastoState>

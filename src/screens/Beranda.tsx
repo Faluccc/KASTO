@@ -1,4 +1,5 @@
-import { rupiah } from '../data'
+import { rupiah, today } from '../data'
+import { daysSinceBackup, needsBackup } from '../lib/persist'
 import { Trend } from '../charts/Trend'
 import { Icon } from '../components/Icon'
 import { PeriodButton, TxList } from '../components/lists'
@@ -13,7 +14,7 @@ function Compact({ amount }: { amount: number }) {
 
 /** Beranda: saldo, kas siap pakai, tiga angka utama, hal yang perlu perhatian, tren, dan aktivitas. Mencatat lewat tombol Catat (FAB). */
 export function Beranda() {
-  const { finance, open, go, greeting, owner, business, transactions, start, end, reserve } = useApp()
+  const { finance, open, go, greeting, owner, business, transactions, start, end, reserve, data } = useApp()
   const { income, expenses, net, cash, availableCash, dueTotal, dueSoon, periodMovements, low } = finance
   const metrics = [
     ['Pemasukan', income, 'incoming', 'mint', () => go('Arus Kas')],
@@ -22,6 +23,7 @@ export function Beranda() {
   ] as const
   const attention = [
     low.length > 0 && { icon: 'alert', text: `${low.length} item stok rendah`, action: () => go('Stok', 'Stok rendah') },
+    needsBackup(data, today()) && { icon: 'download', text: data.lastBackup ? `Cadangan terakhir ${daysSinceBackup(data.lastBackup, today())} hari lalu · buat cadangan` : 'Data belum pernah dicadangkan · buat cadangan', action: () => open('backup') },
     dueSoon.length > 0 && { icon: 'outgoing', text: `${dueSoon.length} tagihan perlu dibayar · ${compactRupiah(dueTotal)}`, action: () => go('Utang') },
   ].filter(x => !!x)
   return <>
