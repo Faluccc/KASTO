@@ -4,6 +4,23 @@ KASTO adalah aplikasi Android untuk usaha kecil di Indonesia. Pemilik usaha bisa
 
 Aplikasi ini berjalan **sepenuhnya offline**. Data tersimpan di HP, dan pengguna bisa mencadangkannya ke file lalu memulihkannya di HP lain.
 
+## Tampilan
+
+Screenshot berikut memakai data contoh dari edisi demo.
+
+<p>
+  <img src="docs/screenshots/1-beranda.png" width="220" alt="Beranda: saldo kas, kas siap pakai, ringkasan, dan hal yang perlu perhatian">
+  <img src="docs/screenshots/2-catat.png" width="220" alt="Lembar Catat untuk mencatat penjualan, pengeluaran, pembelian, produksi">
+  <img src="docs/screenshots/3-stok.png" width="220" alt="Stok: ringkasan persediaan dan status stok per item">
+</p>
+<p>
+  <img src="docs/screenshots/4-laporan.png" width="220" alt="Daftar laporan dengan kartu Kesehatan Bisnis">
+  <img src="docs/screenshots/5-laba-rugi.png" width="220" alt="Laporan Laba Rugi dengan margin dan perbandingan periode">
+  <img src="docs/screenshots/6-pajak.png" width="220" alt="Ringkasan Pajak UMKM: perkiraan PPh final 0,5%">
+</p>
+
+**Coba langsung:** unduh APK dari halaman [Releases](../../releases/latest). Pilih `KASTO-Demo.apk` untuk versi dengan data contoh, atau `KASTO.apk` untuk versi kosong.
+
 ## Fitur
 
 **Pencatatan**
