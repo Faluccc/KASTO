@@ -167,6 +167,13 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        // Simpan data seketika sebelum aplikasi bisa dihentikan sistem (lihat kastoFlush di AppContext).
+        if (web != null) web.evaluateJavascript("window.kastoFlush && window.kastoFlush()", null);
+        super.onPause();
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         if (web != null) web.saveState(outState);

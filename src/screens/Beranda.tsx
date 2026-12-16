@@ -28,7 +28,7 @@ export function Beranda() {
   ].filter(x => !!x)
   return <>
     <div className="page-head home-head">
-      <div><h1>{greeting}, {owner.split(' ')[0]}.</h1><p className="subtitle">Ringkasan {business.name}.</p></div>
+      <div><h1>{owner.trim() ? `${greeting}, ${owner.trim().split(' ')[0]}.` : `${greeting}.`}</h1><p className="subtitle">Ringkasan {business.name}.</p></div>
       <PeriodButton/>
     </div>
     <section className="metrics" aria-label="Ringkasan keuangan">

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { initialItems, initialTransactions } from '../data.ts'
-import { backupFileName, backupSummary, byteSize, daysSinceBackup, needsBackup, parseSaved, SAVE_VERSION, serialize, type SavedData } from './persist.ts'
+import { backupFileName, backupSummary, byteSize, daysSinceBackup, needsBackup, newest, parseSaved, SAVE_VERSION, serialize, type SavedData } from './persist.ts'
 
 const data: SavedData = {
   items: initialItems, transactions: initialTransactions, recipes: [], orders: [], partners: [{ name: 'UD Uji', type: 'Supplier' }],
@@ -47,5 +47,37 @@ describe('Cadangan data', () => {
     assert.equal(needsBackup({ ...data, lastBackup: undefined }, '2026-12-13'), true)
     assert.equal(needsBackup({ ...data, lastBackup: '2026-12-07' }, '2026-12-13'), false)
     assert.equal(needsBackup({ ...data, lastBackup: '2026-12-06' }, '2026-12-13'), true)
+  })
+})
+
+describe('Data rusak tidak boleh membuat aplikasi macet', () => {
+  const broken = (change: (d: SavedData) => void) => {
+    const copy = JSON.parse(serialize(data))
+    change(copy.data)
+    return parseSaved(JSON.stringify(copy))
+  }
+  it('menolak item, transaksi, resep, produksi, dan mitra yang kolomnya hilang atau salah jenis', () => {
+    assert.equal(broken(d => { (d.items as unknown[]).push({ name: 'Rusak' }) }), null)
+    assert.equal(broken(d => { (d.items[0] as unknown as Record<string, unknown>).qty = '12' }), null)
+    assert.equal(broken(d => { d.items[0].moves = [{ date: '2026-12-01' } as never] }), null)
+    assert.equal(broken(d => { (d.transactions as unknown[]).push({ id: 'X', amount: 'seratus' }) }), null)
+    assert.equal(broken(d => { (d.transactions[0] as unknown as Record<string, unknown>).date = undefined }), null)
+    assert.equal(broken(d => { d.transactions[0].lines = [{ item: 'P01', qty: 1 } as never] }), null)
+    assert.equal(broken(d => { d.recipes = [{ id: 'R1', name: 'Resep', product: 'P01' } as never] }), null)
+    assert.equal(broken(d => { d.orders = [{ id: 'O1', date: '2026-12-01', status: 'Selesai', product: 'P01', recipe: 'R1', target: 10 } as never] }), null)
+    assert.equal(broken(d => { d.partners = [{ name: 'Tanpa jenis' } as never] }), null)
+    assert.equal(broken(d => { d.budget = { sales: 0, spending: { Operasional: 'banyak' } } as never }), null)
+  })
+  it('data lengkap dengan kolom opsional tetap diterima', () => {
+    assert.ok(broken(d => { d.recipes = [{ id: 'R1', name: 'Resep', product: 'P01', ingredients: [{ item: 'B01', qty: 2 }] }] }))
+    assert.ok(broken(d => { d.orders = [{ id: 'O1', date: '2026-12-01', status: 'Selesai', product: 'P01', recipe: 'R1', target: 10, materials: [], good: 9, total: 5000 }] }))
+  })
+  it('memilih salinan yang paling baru dari dua tempat penyimpanan', () => {
+    const older = serialize(data, '2026-12-01T10:00:00.000Z'), newer = serialize(data, '2026-12-01T10:00:05.000Z')
+    assert.equal(newest(older, newer), newer)
+    assert.equal(newest(newer, older), newer)
+    assert.equal(newest(null, older), older)
+    assert.equal(newest(older, null), older)
+    assert.equal(newest(null, null), null)
   })
 })

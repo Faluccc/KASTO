@@ -42,3 +42,15 @@ export async function shareFile(file: File, title: string, text: string) {
 
 /** Pengguna menutup lembar bagikan: bukan galat. */
 export const cancelled = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
+
+/**
+ * Simpan salinan mentah data yang ada di perangkat, apa pun isinya, sebagai file .json.
+ * Dipakai saat data tidak bisa dibuka (layar galat atau data tersimpan tidak terbaca) agar tidak hilang.
+ */
+export async function saveRescueCopy() {
+  const { loadRaw } = await import('./persist')
+  const { raw } = await loadRaw()
+  if (!raw) throw new Error('empty')
+  const d = new Date(), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return saveFile(new File([raw], `KASTO-salinan-darurat-${date}.json`, { type: 'application/json' }))
+}

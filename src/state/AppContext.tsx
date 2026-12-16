@@ -4,7 +4,7 @@ import { computeFinance } from '../lib/finance'
 import { monthLabel, subDate } from '../lib/format'
 import { navFor } from '../navigation'
 import { startsEmpty } from '../edition'
-import { loadRaw, parseSaved, requestPersistence, saveRaw, serialize, type SavedData } from '../lib/persist'
+import { loadRaw, parseSaved, requestPersistence, saveNow, saveRaw, serialize, type SavedData } from '../lib/persist'
 
 export type Modal = { kind: string; id?: string }
 export type FormReader = (v: (key: string) => string, n: (key: string) => number) => void
@@ -70,15 +70,15 @@ export function useKastoState() {
   }
   useEffect(() => {
     let active = true
-    loadRaw().then(raw => {
+    loadRaw().then(({ raw, failed }) => {
       if (!active) return
       const saved = parseSaved(raw)
       if (saved) {
         applyData(saved.data)
         setSavedAt(saved.savedAt)
-      } else if (raw) {
+      } else if (raw || failed) {
         setSaveBlocked(true)
-        setNotice('Data tersimpan tidak bisa dibaca. Catatan baru belum disimpan agar data lama tidak tertimpa.')
+        setNotice(failed ? 'Penyimpanan HP tidak bisa dibaca. Tutup lalu buka lagi aplikasinya; catatan baru belum disimpan agar data lama tidak tertimpa.' : 'Data tersimpan tidak bisa dibaca. Catatan baru belum disimpan agar data lama tidak tertimpa. Simpan salinannya di Pengaturan > Penyimpanan Data.')
       } else if (startsEmpty) {
         setModal({ kind: 'setup' })
       }
@@ -88,19 +88,26 @@ export function useKastoState() {
     return () => { active = false }
   }, [])
   const pending = useRef('')
+  /** Teks data terbaru (sudah atau belum tersimpan), untuk salinan darurat saat aplikasi ditutup. */
+  const lastText = useRef('')
   const flush = () => { const text = pending.current; if (!text) return; pending.current = ''; void saveRaw(text).then(ok => { if (ok) setSavedAt(new Date().toISOString()); else setNotice('Data gagal disimpan. Ruang penyimpanan HP mungkin penuh.') }) }
   useEffect(() => {
     if (!loaded || saveBlocked) return
-    pending.current = serialize(data)
+    pending.current = lastText.current = serialize(data)
     const timer = window.setTimeout(flush, 400)
     return () => clearTimeout(timer)
   }, [loaded, saveBlocked, items, transactions, recipes, orders, partners, business, owner, opening, reserve, budget, prefs, lastBackup])
   // Simpan segera saat aplikasi ditinggalkan (pindah aplikasi, layar mati, ditutup).
   useEffect(() => {
-    const onHide = () => { if (document.visibilityState === 'hidden') flush() }
+    // Saat aplikasi ditinggalkan/ditutup: tulis salinan darurat seketika, lalu simpan ke IndexedDB.
+    const leave = () => { if (lastText.current) saveNow(lastText.current); flush() }
+    const onHide = () => { if (document.visibilityState === 'hidden') leave() }
     document.addEventListener('visibilitychange', onHide)
-    window.addEventListener('pagehide', flush)
-    return () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', flush) }
+    window.addEventListener('pagehide', leave)
+    // Dipanggil aplikasi Android saat layar ditinggalkan (MainActivity.onPause).
+    const w = window as Window & { kastoFlush?: () => void }
+    w.kastoFlush = leave
+    return () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', leave); delete w.kastoFlush }
   }, [])
 
   useEffect(() => {
@@ -163,7 +170,7 @@ export function useKastoState() {
     modal, setModal, notice, setNotice, undo, runUndo, doneUndoable, error, setError, query, setQuery, filter, setFilter, reportMode, setReportMode, customerFilter, setCustomerFilter,
     channelFilter, setChannelFilter, productFilter, setProductFilter, start, setStart, end, setEnd, recipes, setRecipes,
     orders, setOrders, partners, setPartners, online, setOnline, prefs, setPrefs,
-    nav, loadSample, startEmpty, loaded, savedAt, data, applyData, lastBackup, setLastBackup, go, open, done, onForm, finance, greeting, matching, periodText,
+    nav, loadSample, startEmpty, loaded, savedAt, saveBlocked, data, applyData, lastBackup, setLastBackup, go, open, done, onForm, finance, greeting, matching, periodText,
   }
 }
 export type AppState = ReturnType<typeof useKastoState>

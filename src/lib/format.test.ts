@@ -28,6 +28,9 @@ test('compactRupiah: ribu, miliar, dan di bawah seribu', () => {
   assert.equal(compactRupiah(950_000), 'Rp 950 rb')
   assert.equal(compactRupiah(1_250_000_000), 'Rp 1,3 M')
   assert.equal(compactRupiah(750), 'Rp 750')
+  assert.equal(compactRupiah(1_000_029_542_654), 'Rp 1 T')
+  assert.equal(compactRupiah(999_960_000_000), 'Rp 1 T')
+  assert.equal(compactRupiah(999_900_000_000), 'Rp 999,9 M')
   assert.equal(compactRupiah(0), 'Rp 0')
 })
 

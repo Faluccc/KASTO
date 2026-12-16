@@ -3,6 +3,7 @@ import { Badge, Brand, Btn, Field, Password } from '../components/ui'
 import { startsEmpty } from '../edition'
 import { byteSize, serialize, storageEstimate } from '../lib/persist'
 import { useApp } from '../state/AppContext'
+import { saveRescueCopy } from '../lib/files'
 import { monthLabel } from '../lib/format'
 
 const sizeText = (bytes: number) => bytes >= 1e9 ? `${(bytes / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 1 })} GB` : bytes >= 1e6 ? `${(bytes / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(bytes / 1e3)).toLocaleString('id-ID')} KB`
@@ -22,6 +23,7 @@ function StorageInfo() {
     {estimate && estimate.quota > 0 && row('Ruang yang boleh dipakai', `${sizeText(estimate.quota)} (terpakai ${sizeText(estimate.usage)})`)}
     <p className="subtitle py-3">Data tersimpan otomatis setiap ada perubahan dan tetap ada walau aplikasi ditutup atau HP dimatikan. Data akan hilang bila aplikasi di-uninstall atau datanya dihapus lewat Pengaturan HP. Belum ada sinkronisasi ke server, jadi buat cadangan secara rutin.</p>
     <Btn secondary icon="download" onClick={() => app.open('backup')}>Cadangan & Pulihkan</Btn>
+    {app.saveBlocked && <><p className="subtitle text-danger">Data lama di HP ini tidak bisa dibuka, jadi catatan baru belum disimpan. Simpan salinannya, lalu pulihkan dari file cadangan terakhir.</p><Btn icon="download" onClick={() => void saveRescueCopy().then(app.setNotice, () => app.setNotice('Salinan gagal disimpan.'))}>Simpan Salinan Data Lama</Btn></>}
   </>
 }
 import type { ModalBuilder } from './helpers'
