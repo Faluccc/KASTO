@@ -14,23 +14,39 @@ function Compact({ amount }: { amount: number }) {
 
 /** Beranda: saldo, kas siap pakai, tiga angka utama, hal yang perlu perhatian, tren, dan aktivitas. Mencatat lewat tombol Catat (FAB). */
 export function Beranda() {
-  const { finance, open, go, greeting, owner, business, transactions, start, end, reserve, data } = useApp()
+  const { finance, open, go, greeting, owner, business, transactions, items, start, end, reserve, data } = useApp()
   const { income, expenses, net, cash, availableCash, dueTotal, dueSoon, periodMovements, low } = finance
   const metrics = [
     ['Pemasukan', income, 'incoming', 'mint', () => go('Arus Kas')],
     ['Pengeluaran', expenses, 'outgoing', 'rose', () => go('Arus Kas')],
     ['Laba Bersih', net, 'trend', 'blue', () => go('Laba Rugi')],
   ] as const
+  // Panduan langkah pertama untuk pengguna baru: tampil sampai ketiga langkah selesai.
+  const steps = [
+    { done: items.some(i => i.type !== 'Bahan Baku'), title: 'Tambah produk yang kamu jual', text: 'Nama, satuan, harga jual, dan stok yang ada sekarang.', action: () => { go('Stok'); open('item') } },
+    { done: transactions.some(t => t.type === 'Penjualan'), title: 'Catat penjualan pertama', text: 'Pilih produk dan jumlahnya. Stok dan kas berubah otomatis.', action: () => open('sale') },
+    { done: !!data.lastBackup, title: 'Buat cadangan data', text: 'Simpan ke Google Drive agar data aman bila HP rusak atau hilang.', action: () => open('backup') },
+  ]
+  const showGuide = steps.some(s => !s.done)
   const attention = [
     low.length > 0 && { icon: 'alert', text: `${low.length} item stok rendah`, action: () => go('Stok', 'Stok rendah') },
-    needsBackup(data, today()) && { icon: 'download', text: data.lastBackup ? `Cadangan terakhir ${daysSinceBackup(data.lastBackup, today())} hari lalu · buat cadangan` : 'Data belum pernah dicadangkan · buat cadangan', action: () => open('backup') },
+    !showGuide && needsBackup(data, today()) && { icon: 'download', text: data.lastBackup ? `Cadangan terakhir ${daysSinceBackup(data.lastBackup, today())} hari lalu · buat cadangan` : 'Data belum pernah dicadangkan · buat cadangan', action: () => open('backup') },
     dueSoon.length > 0 && { icon: 'outgoing', text: `${dueSoon.length} tagihan perlu dibayar · ${compactRupiah(dueTotal)}`, action: () => go('Utang') },
   ].filter(x => !!x)
   return <>
     <div className="page-head home-head">
-      <div><h1>{owner.trim() ? `${greeting}, ${owner.trim().split(' ')[0]}.` : `${greeting}.`}</h1><p className="subtitle">Ringkasan {business.name}.</p></div>
+      <div><h1>{owner.trim() ? `${greeting}, ${owner.trim().split(' ')[0]}.` : `${greeting}.`}</h1><p className="subtitle">{business.name.trim() ? `Ringkasan ${business.name.trim()}.` : <button className="text-link" onClick={() => open('setup')}>Isi nama usahamu</button>}</p></div>
       <PeriodButton/>
     </div>
+    {showGuide && <section className="panel guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">Mulai dari sini</h2>
+      <p className="subtitle mt-0">{steps.filter(s => s.done).length} dari {steps.length} langkah selesai</p>
+      <ol>{steps.map((s, i) => <li key={s.title}><button className="record" onClick={s.action} disabled={s.done}>
+        <span className={s.done ? 'guide-step done' : 'guide-step'} aria-hidden="true">{s.done ? <Icon name="check" size={16}/> : i + 1}</span>
+        <span className="record-text"><strong>{s.title}</strong><small>{s.done ? 'Selesai' : s.text}</small></span>
+        {!s.done && <Icon name="chevron" size={16}/>}
+      </button></li>)}</ol>
+    </section>}
     <section className="metrics" aria-label="Ringkasan keuangan">
       <div className="cash-card">
         <svg className="cash-decoration" viewBox="0 0 240 164" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><path d="M-18 163c30-17 46-13 68-38s38-13 59-28 15-30 43-38 28 2 49-18 24-29 46-38v180H-18Z" fill="var(--color-primary-glow)" opacity=".13"/><path d="M-18 163c30-17 46-13 68-38s38-13 59-28 15-30 43-38 28 2 49-18 24-29 46-38" fill="none" stroke="var(--color-primary-glow)" strokeOpacity=".65" strokeWidth="2"/></svg>

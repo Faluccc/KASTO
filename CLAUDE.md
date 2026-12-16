@@ -27,6 +27,9 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
 ## Pola navigasi dan layar
 - Menu mengikuti jenis bisnis lewat `navFor(business.type)` di `navigation.ts` (dipakai sebagai `app.nav`): `main` (menu bawah), `more` (Menu KASTO), `record` (lembar Catat), `reports`. Perdagangan tidak punya Produksi, HPP, Laporan HPP.
 - Mencatat dari Beranda lewat tombol **Catat** (FAB) yang membuka lembar `add`. Layar lain tetap punya tombol "Catat …" di kepala halaman.
+- Pengguna baru: kartu **Mulai dari sini** di Beranda (tambah produk → catat penjualan pertama → buat cadangan) tampil sampai ketiganya selesai.
+- Form panjang: isian utama di atas, isian jarang dipakai dilipat dalam `<details className="more-details">` **Detail lainnya** dengan ringkasan pilihan saat ini (contoh: Catat Penjualan).
+- Kolom uang: beri label yang memuat "Rp" agar `Field` otomatis menampilkan nominal berformat di bawahnya saat diketik.
 - Angka di kartu ringkasan memakai `compactRupiah()` ("Rp 3,8 jt") dengan nilai lengkap untuk pembaca layar. Tabel dan laporan tetap `rupiah()` lengkap.
 - Periode: satu komponen `PeriodButton` (chip). Filter cepat: `FilterChips`; filter tambahan di lembar lewat `FilterButton` (menampilkan jumlah filter aktif). Jangan pakai `<select>` untuk filter daftar.
 - Aksi berisiko yang bisa dibalik memakai `doneUndoable(teks, revert)` agar toast menampilkan **Urungkan**.

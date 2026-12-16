@@ -154,6 +154,20 @@
   .available-top { @apply flex min-h-11 items-center gap-2; }
   .available-top .icon-tile { @apply size-9; }
   .formula { @apply flex items-center gap-1 text-caption text-muted; }
+  .field-amount { @apply text-caption font-semibold text-primary-text; }
+  .more-details { @apply rounded-xl border border-line px-3; }
+  .more-details > summary { @apply flex min-h-14 cursor-pointer list-none items-center gap-2 py-2; }
+  .more-details > summary::-webkit-details-marker { @apply hidden; }
+  .more-details > summary > span { @apply min-w-0 flex-1 leading-snug; }
+  .more-details > summary small { @apply block text-caption text-muted; }
+  .more-details > summary svg { @apply rotate-90 transition-transform; }
+  .more-details[open] > summary svg { @apply -rotate-90; }
+  .more-details[open] { @apply pb-3; }
+  .guide { @apply mb-4 px-3 pt-3; }
+  .guide h2, .guide > p { @apply px-1; }
+  .guide button.record:disabled { @apply cursor-default opacity-100 hover:bg-transparent; }
+  .guide-step { @apply grid size-8 shrink-0 place-items-center rounded-full border-2 border-primary text-caption font-bold text-primary-text; }
+  .guide-step.done { @apply border-success bg-success text-surface; }
   .attention { @apply mt-4 px-3 pt-3; }
   .attention .record { @apply min-h-14; }
   .fab {

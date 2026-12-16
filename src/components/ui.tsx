@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './Icon'
+import { rupiah } from '../data'
 
 // Komponen dasar yang dipakai di semua layar dan modal.
 
@@ -19,7 +20,25 @@ export function DangerZone({ text, children }: { text: string; children: ReactNo
   return <div className="danger-zone"><p>{text}</p>{children}</div>
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="field"><span>{label}</span>{children}</label> }
+/**
+ * Kolom form berlabel. Kolom uang (label memuat "Rp") menampilkan nominal berformat di bawahnya saat
+ * diketik, misalnya 1500000 → "Rp1.500.000", agar salah ketik jumlah nol mudah terlihat.
+ */
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  const money = /\bRp\b/.test(label)
+  const ref = useRef<HTMLLabelElement>(null)
+  const [amount, setAmount] = useState(0)
+  // Dibaca setiap render agar nilai yang diisi otomatis (misalnya harga dari daftar produk) juga tampil.
+  useEffect(() => {
+    if (!money) return
+    const value = Number(ref.current?.querySelector('input')?.value || 0)
+    if (value !== amount) setAmount(value)
+  })
+  return <label ref={ref} className="field" onInput={money ? e => setAmount(Number((e.target as HTMLInputElement).value || 0)) : undefined}>
+    <span>{label}</span>{children}
+    {money && amount >= 1000 && <small className="field-amount">{rupiah(amount)}</small>}
+  </label>
+}
 
 export function Dialog({ title, close, full, children, feedback }: { title: string; close: () => void; full?: boolean; children: ReactNode; feedback: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
