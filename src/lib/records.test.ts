@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Item, Order, Recipe, Transaction } from '../data.ts'
-import { itemDeleteBlocker, itemUsage, knownUnits, nameTaken, newMaterial, itemsWithoutOrder, itemsWithoutTransaction, newProduct, nextSku, reinsert, restoreItems } from './records.ts'
+import { findItems, itemDeleteBlocker, newStockItem, itemUsage, knownUnits, nameTaken, newMaterial, itemsWithoutOrder, itemsWithoutTransaction, newProduct, nextSku, reinsert, restoreItems } from './records.ts'
 import { averageCost, moveItem } from './stock.ts'
 
 const item = (id: string, qty: number, cost: number, type = 'Bahan Baku'): Item => ({ id, name: id, type, category: 'Uji', unit: 'kg', qty, min: 0, cost, moves: [] })
@@ -117,5 +117,27 @@ describe('Urungkan hapus', () => {
   it('mengembalikan item yang berubah tanpa menyentuh yang lain', () => {
     const list = [item('A', 1, 1), item('B', 9, 9)]
     assert.deepEqual(restoreItems(list, [item('A', 5, 5)]).map(i => i.qty), [5, 9])
+  })
+})
+
+describe('Tambah Stok: barang baru dan pencarian', () => {
+  const list: Item[] = [
+    { id: 'P01', name: 'Keripik Pisang Original', type: 'Produk Jadi', category: 'Keripik', unit: 'pcs', qty: 5, min: 0, cost: 6000, price: 12500, moves: [] },
+    { id: 'B01', name: 'Pisang Kepok', type: 'Bahan Baku', category: 'Bahan', unit: 'kg', qty: 4, min: 0, cost: 12000, moves: [] },
+    { id: 'D01', name: 'Air Mineral', type: 'Barang Dagang', category: 'Minuman', unit: 'botol', qty: 10, min: 0, cost: 2500, price: 4000, moves: [] },
+  ]
+  it('SKU mengikuti jenis, stok awal tercatat, bahan baku tanpa harga jual', () => {
+    const p = newStockItem(list, { name: ' Keripik Balado ', type: 'Produk Jadi', unit: 'bungkus', cost: 7000, price: 15000, qty: 20 }, '2026-12-16')
+    assert.deepEqual(p, { id: 'P02', name: 'Keripik Balado', type: 'Produk Jadi', category: 'Lainnya', unit: 'bungkus', qty: 20, min: 0, cost: 7000, price: 15000, moves: [{ date: '2026-12-16', delta: 20, note: 'Stok awal' }] })
+    const b = newStockItem(list, { name: 'Gula', type: 'Bahan Baku', unit: 'kg', cost: 15000, price: 99999, category: 'Bahan' })
+    assert.equal(b.id, 'B02'); assert.equal(b.price, undefined); assert.equal(b.qty, 0); assert.deepEqual(b.moves, [])
+    assert.equal(newStockItem(list, { name: 'Teh Botol', type: 'Barang Dagang', unit: 'botol', cost: 3000, price: 5000 }).id, 'D02')
+  })
+  it('pencarian: nama atau SKU, awalan nama diutamakan, kosong = semua urut abjad', () => {
+    assert.deepEqual(findItems(list, 'pisang').map(i => i.id), ['B01', 'P01'])
+    assert.deepEqual(findItems(list, 'KERIPIK').map(i => i.id), ['P01'])
+    assert.deepEqual(findItems(list, 'd01').map(i => i.id), ['D01'])
+    assert.deepEqual(findItems(list, '').map(i => i.id), ['D01', 'P01', 'B01'])
+    assert.deepEqual(findItems(list, 'xyz'), [])
   })
 })

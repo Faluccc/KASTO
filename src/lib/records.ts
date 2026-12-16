@@ -118,3 +118,28 @@ export function restoreItems(list: Item[], before: Item[]) {
   const byId = new Map(before.map(i => [i.id, i]))
   return list.map(i => byId.get(i.id) ?? i)
 }
+
+/** Awalan SKU per jenis persediaan. */
+export const skuPrefix = (type: string) => ({ 'Produk Jadi': 'P', 'Bahan Baku': 'B', 'Barang Dagang': 'D' } as Record<string, string>)[type] ?? 'I'
+
+/**
+ * Barang baru dari form Tambah Stok: SKU otomatis per jenis, stok awal tercatat sebagai pergerakan.
+ * Harga jual hanya untuk Produk Jadi dan Barang Dagang.
+ */
+export function newStockItem(items: Item[], f: { name: string; type: string; unit: string; cost: number; price?: number; qty?: number; category?: string; min?: number }, date = today()): Item {
+  const qty = f.qty && f.qty > 0 ? f.qty : 0
+  const sells = f.type !== 'Bahan Baku'
+  return {
+    id: nextSku(items, skuPrefix(f.type)), name: f.name.trim(), type: f.type, category: f.category?.trim() || 'Lainnya', unit: f.unit.trim(),
+    qty, min: Math.max(0, f.min ?? 0), cost: Math.max(0, f.cost), ...(sells && f.price ? { price: f.price } : {}),
+    moves: qty ? [{ date, delta: qty, note: 'Stok awal' }] : [],
+  }
+}
+
+/** Cari barang menurut nama atau SKU (tanpa beda huruf besar/kecil), urut: awalan nama dulu, lalu abjad. */
+export function findItems(items: Item[], term: string) {
+  const t = term.trim().toLocaleLowerCase('id')
+  const name = (i: Item) => i.name.toLocaleLowerCase('id')
+  const hits = t ? items.filter(i => name(i).includes(t) || i.id.toLocaleLowerCase('id').includes(t)) : items
+  return [...hits].sort((a, b) => Number(!!t && !name(a).startsWith(t)) - Number(!!t && !name(b).startsWith(t)) || a.name.localeCompare(b.name, 'id'))
+}

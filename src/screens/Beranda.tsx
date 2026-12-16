@@ -23,7 +23,7 @@ export function Beranda() {
   ] as const
   // Panduan langkah pertama untuk pengguna baru: tampil sampai ketiga langkah selesai.
   const steps = [
-    { done: items.some(i => i.type !== 'Bahan Baku'), title: 'Tambah produk yang kamu jual', text: 'Nama, satuan, harga jual, dan stok yang ada sekarang.', action: () => { go('Stok'); open('item') } },
+    { done: items.some(i => i.type !== 'Bahan Baku'), title: 'Tambah produk yang kamu jual', text: 'Nama, satuan, harga jual, dan stok yang ada sekarang.', action: () => { go('Stok'); open('stock-in') } },
     { done: transactions.some(t => t.type === 'Penjualan'), title: 'Catat penjualan pertama', text: 'Pilih produk dan jumlahnya. Stok dan kas berubah otomatis.', action: () => open('sale') },
     { done: !!data.lastBackup, title: 'Buat cadangan data', text: 'Simpan ke Google Drive agar data aman bila HP rusak atau hilang.', action: () => open('backup') },
   ]

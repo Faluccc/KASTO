@@ -228,6 +228,14 @@
   .record-text strong { @apply block break-words font-semibold; }
   .record-text small { @apply mt-0.5 block break-words text-caption text-muted; }
   .record-amount { @apply flex min-w-0 max-w-[43%] flex-col items-end gap-0.5 text-right; }
+  .pick-list { @apply grid max-h-[46vh] overflow-y-auto rounded-xl border border-line px-3; }
+  .pick-new .record-text strong { @apply text-primary-text; }
+  .picked { @apply flex min-w-0 items-center gap-2.5 rounded-xl border border-primary-border bg-primary-subtle px-3 py-2; }
+  .type-choice { @apply flex min-h-16 w-full min-w-0 items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2 text-left text-primary-text hover:border-primary-border hover:bg-primary-subtle; }
+  .type-choice .record-text strong { @apply text-ink; }
+  .type-choice[aria-checked='true'] { @apply border-primary bg-primary-soft; }
+  .check-line { @apply flex min-h-11 items-start gap-2.5 py-1 text-body text-ink-soft; }
+  .check-line input { @apply mt-0.5 size-5 shrink-0 accent-primary; }
   .mini-stats { @apply mb-4 grid grid-cols-2 gap-2; }
   .mini-stats .panel { @apply p-3; }
   .mini-stats .panel:last-child:nth-child(odd) { @apply col-span-full; }
