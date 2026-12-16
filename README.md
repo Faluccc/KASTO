@@ -9,8 +9,8 @@ Aplikasi ini berjalan **sepenuhnya offline**. Data tersimpan di HP, dan pengguna
 Screenshot berikut memakai data contoh dari edisi demo.
 
 <p>
-  <img src="docs/screenshots/1-beranda.png" width="220" alt="Beranda: saldo kas, kas siap pakai, ringkasan, dan hal yang perlu perhatian">
-  <img src="docs/screenshots/2-catat.png" width="220" alt="Lembar Catat untuk mencatat penjualan, pengeluaran, pembelian, produksi">
+  <img src="docs/screenshots/1-beranda.png" width="220" alt="Beranda: panduan Mulai dari sini, saldo kas, dan kas siap pakai">
+  <img src="docs/screenshots/2-catat-penjualan.png" width="220" alt="Catat Penjualan: pilih produk, jumlah, dan pembayaran; isian lain di Detail lainnya">
   <img src="docs/screenshots/3-stok.png" width="220" alt="Stok: ringkasan persediaan dan status stok per item">
 </p>
 <p>
@@ -25,6 +25,8 @@ Screenshot berikut memakai data contoh dari edisi demo.
 
 **Pencatatan**
 - Catat penjualan, pembelian, pengeluaran, pemasukan, transfer, dan pendanaan (pinjaman, setoran modal, prive) lewat satu tombol **Catat**.
+- Penjualan cepat: cukup pilih produk, jumlah, dan cara bayar; pelanggan, tanggal, dan diskon dilipat di **Detail lainnya**.
+- Panduan **Mulai dari sini** untuk pengguna baru, dan nominal Rupiah berformat saat diketik.
 - Stok otomatis: biaya rata-rata tertimbang, stok masuk dan keluar, serta peringatan stok rendah.
 - Produksi: resep dengan bahan baku bebas, rencana produksi, dan hasil produksi yang menambah stok produk jadi beserta HPP-nya.
 - Hapus data dengan aman. Efeknya ke stok dibalik, data yang sudah terpakai dicegah, dan ada **Urungkan**.
