@@ -4,10 +4,16 @@ import { Icon, itemIcon } from '../components/Icon'
 import { Btn, Field } from '../components/ui'
 import { FilterChips } from '../components/lists'
 import { units as fmt } from '../lib/format'
-import { findItems, nameTaken, newStockItem } from '../lib/records'
+import { findItems, nameTaken, newStockItem, STOCK_IN_REASONS as IN_REASONS, STOCK_OUT_REASONS as OUT_REASONS } from '../lib/records'
 
-const IN_REASONS = ['Stok awal', 'Retur dari pelanggan', 'Bonus atau hadiah', 'Koreksi hitung']
-const OUT_REASONS = ['Rusak', 'Kedaluwarsa', 'Hilang', 'Dipakai sendiri', 'Koreksi hitung']
+/** Dampak tiap alasan ke laporan, ditampilkan di bawah pilihan alasan. */
+const EFFECT: Record<string, string> = {
+  'Stok awal': 'Nilainya dicatat sebagai modal awal berupa barang.',
+  'Bonus atau hadiah': 'Nilainya dicatat sebagai pendapatan lain.',
+  'Koreksi hitung': 'Selisihnya dicatat di Laba Rugi sebagai selisih stok opname.',
+  Rusak: 'Nilainya dicatat sebagai kerugian persediaan di Laba Rugi.', Kedaluwarsa: 'Nilainya dicatat sebagai kerugian persediaan di Laba Rugi.', Hilang: 'Nilainya dicatat sebagai kerugian persediaan di Laba Rugi.',
+  'Dipakai sendiri': 'Nilainya dicatat sebagai prive (diambil untuk pribadi), bukan beban usaha.',
+}
 const TYPES = [
   ['Produk Jadi', 'Produk buatan sendiri', 'Dibuat dari bahan, lalu dijual'],
   ['Bahan Baku', 'Bahan baku', 'Bahan dan kemasan untuk produksi'],
@@ -85,13 +91,13 @@ export function StockForm({ mode, items, units, categories, produces, initial, c
         </button>}
         {!matches.length && !(mode === 'in' && term.trim()) && <p className="subtitle mt-0 px-1">{shown.length ? 'Barang tidak ditemukan. Coba kata lain.' : items.length ? `Belum ada ${kind}.` : mode === 'in' ? 'Belum ada barang. Ketik nama barang pertamamu.' : 'Belum ada barang.'}</p>}
       </div>
-      {mode === 'in' && <p className="subtitle mt-0">Barang dibeli? <button type="button" className="text-link" onClick={purchase}>Catat Pembelian</button> agar kas dan HPP ikut tercatat.</p>}
+      {mode === 'in' && <p className="subtitle mt-0">Barang dibeli? <button type="button" className="text-link" onClick={purchase}>Catat Pembelian</button> agar kas dan HPP ikut tercatat. Barang dikembalikan pelanggan? Hapus penjualannya agar penjualan dan stok ikut kembali.</p>}
     </>}
 
     {item && <>
       <div className="picked"><span className="icon-tile violet"><Icon name={itemIcon(item.type)}/></span><span className="record-text"><strong>{item.name}</strong><small>Sisa {fmt(item.qty)} {item.unit}</small></span>{!initial && <button type="button" className="text-link" onClick={() => setPicked(null)}>Ganti</button>}</div>
       <Field label={`Jumlah ${mode === 'in' ? 'masuk' : 'keluar'} (${item.unit})`}><input type="number" inputMode="decimal" min="0.001" step="any" required value={qty} onChange={e => setQty(e.target.value)} autoFocus/></Field>
-      <div className="grid gap-2"><span className="text-body font-medium text-ink-soft">Alasan</span><Choices label="Alasan" options={mode === 'in' ? IN_REASONS : OUT_REASONS} value={reason} set={setReason}/><input aria-label="Alasan lain" value={reason} onChange={e => setReason(e.target.value)} placeholder="Atau ketik alasan lain"/></div>
+      <div className="grid gap-2"><span className="text-body font-medium text-ink-soft">Alasan</span><Choices label="Alasan" options={mode === 'in' ? IN_REASONS : OUT_REASONS} value={reason} set={setReason}/><input aria-label="Alasan lain" value={reason} onChange={e => setReason(e.target.value)} placeholder="Atau ketik alasan lain"/><small className="text-caption text-muted">{EFFECT[reason] ?? (mode === 'in' ? 'Nilainya dicatat sebagai pendapatan lain.' : 'Nilainya dicatat sebagai kerugian persediaan di Laba Rugi.')} Kas tidak berubah.</small></div>
     </>}
 
     {fresh && <>
@@ -108,6 +114,7 @@ export function StockForm({ mode, items, units, categories, produces, initial, c
         {sells && <Field label="Harga jual (Rp)"><input type="number" inputMode="numeric" min="0" step="1" value={draft.price} onChange={e => set('price')(e.target.value)}/></Field>}
         <Field label={`Stok sekarang${draft.unit ? ` (${draft.unit})` : ''}`}><input type="number" inputMode="decimal" min="0" step="any" value={qty} onChange={e => setQty(e.target.value)} placeholder="0"/></Field>
       </div>
+      {Number(qty) > 0 && <p className="subtitle mt-0">Stok yang sudah ada dicatat sebagai modal awal berupa barang, bukan uang keluar.</p>}
       {draft.type === 'Produk Jadi' && <p className="subtitle mt-0">Biaya per satuan dihitung ulang otomatis setiap kali hasil produksi dicatat.</p>}
       {produces && draft.type === 'Produk Jadi' && <label className="check-line"><input type="checkbox" checked={recipe} onChange={e => setRecipe(e.target.checked)}/><span>Buat resepnya setelah ini (bahan dan takaran), agar bisa dicatat di Produksi</span></label>}
       <details className="more-details">

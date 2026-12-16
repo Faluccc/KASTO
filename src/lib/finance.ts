@@ -8,6 +8,8 @@ export const isIn = (t: Transaction) => ['Penjualan', 'Pemasukan'].includes(t.ty
 export const isOut = (t: Transaction) => ['Pembelian', 'Pengeluaran'].includes(t.type)
 /** Jumlah yang sudah dibayar. Tanpa field `paid`, transaksi dianggap lunas. */
 export const paid = (t: Transaction) => t.paid ?? t.amount
+/** Catatan nilai barang dari Stok: mengubah laba atau modal, tetapi tidak menggerakkan kas dan tidak menjadi tagihan. */
+export const isNonCash = (t: Transaction) => t.auto === 'stock'
 /** Sisa tagihan (piutang atau utang) satu transaksi hari ini, dengan semua pembayaran tercatat. */
 export const outstanding = (t: Transaction) => t.amount - paid(t)
 
@@ -17,7 +19,7 @@ export const outstanding = (t: Transaction) => t.amount - paid(t)
  * Setiap pergerakan adalah salinan transaksi dengan `date` dan `paid` milik pembayaran itu.
  */
 export const cashMovements = (t: Transaction): Transaction[] => {
-  if (!isIn(t) && !isOut(t)) return []
+  if ((!isIn(t) && !isOut(t)) || isNonCash(t)) return []
   const payments = t.payments ?? []
   const first = paid(t) - sum(payments.map(p => p.amount))
   return [{ date: t.date, amount: first }, ...payments].filter(p => p.amount > 0).map(p => ({ ...t, date: p.date, paid: p.amount }))
@@ -33,7 +35,7 @@ const isOperation = (t: Transaction) => !t.flow || t.flow === 'operation'
 /** HPP: dari biaya pokok yang tersimpan di transaksi Penjualan. */
 export const cogsOf = (list: Transaction[]) => sum(list.filter(t => t.type === 'Penjualan').map(t => t.cost || 0))
 /** Beban operasional: Pengeluaran dengan kelompok arus kas operasi. */
-export const operatingExpensesOf = (list: Transaction[]) => sum(list.filter(t => t.type === 'Pengeluaran' && isOperation(t)).map(t => t.amount))
+export const operatingExpensesOf = (list: Transaction[]) => sum(list.filter(t => isOperatingExpense(t)).map(t => t.amount))
 
 /**
  * Laba Rugi dari daftar transaksi (basis transaksi, bukan basis kas).
@@ -58,7 +60,8 @@ export const marginPct = (value: number, base: number) => (base ? (value / base)
 /** Kategori untuk transaksi tanpa kategori. */
 export const UNCATEGORIZED = 'Tanpa kategori'
 const categoryOf = (t: Transaction) => t.category?.trim() || UNCATEGORIZED
-const isOperatingExpense = (t: Transaction) => t.type === 'Pengeluaran' && isOperation(t)
+/** Beban operasional. Upah/biaya produksi (auto 'production') tidak termasuk karena sudah masuk HPP saat produknya terjual. */
+function isOperatingExpense(t: Transaction) { return t.type === 'Pengeluaran' && isOperation(t) && t.auto !== 'production' }
 
 /** Beban operasional per kategori, urut dari terbesar. Jumlahnya sama dengan `operatingExpensesOf`. */
 export function expensesByCategory(list: Transaction[]) {
@@ -263,7 +266,7 @@ export const salesOfProduct = (sales: Transaction[], item: string) =>
  * Semua uang yang dibelanjakan usaha: Pengeluaran operasional, belanja aset, dan Pembelian stok.
  * Pendanaan (prive, bayar pokok pinjaman) tidak termasuk karena bukan belanja usaha.
  */
-const isSpending = (t: Transaction) => (t.type === 'Pengeluaran' && t.flow !== 'financing') || t.type === 'Pembelian'
+const isSpending = (t: Transaction) => !isNonCash(t) && ((t.type === 'Pengeluaran' && t.flow !== 'financing') || t.type === 'Pembelian')
 /** Kategori belanja: kategori yang dicatat, atau kelompok bawaan bila kosong. */
 export const spendingCategoryOf = (t: Transaction) =>
   t.category?.trim() || (t.type === 'Pembelian' ? 'Pembelian stok' : t.flow === 'capex' ? 'Belanja aset' : UNCATEGORIZED)
@@ -298,7 +301,7 @@ export function spendingReport(current: Transaction[], previous: Transaction[]) 
 /** Total yang sudah dibayar sampai tanggal `asOf` (termasuk). */
 export const paidAsOf = (t: Transaction, asOf: string) => sum(cashMovements(t).filter(m => m.date <= asOf).map(paid))
 /** Sisa tagihan per tanggal `asOf`. Transaksi setelah `asOf` belum ada, jadi nol. */
-export const outstandingAsOf = (t: Transaction, asOf: string) => (t.date > asOf ? 0 : t.amount - paidAsOf(t, asOf))
+export const outstandingAsOf = (t: Transaction, asOf: string) => (t.date > asOf || isNonCash(t) ? 0 : t.amount - paidAsOf(t, asOf))
 /**
  * Semua tagihan yang masih terbuka per tanggal `asOf`, dari tanggal transaksi berapa pun.
  * 'receivable' = piutang (uang masuk yang belum diterima), 'payable' = utang.
@@ -603,6 +606,7 @@ export const UMKM_GROSS_LIMIT = 4_800_000_000
  * Dasar waktunya tanggal transaksi, termasuk penjualan yang belum dibayar.
  */
 export function taxGrossOf(t: Transaction) {
+  if (isNonCash(t)) return 0
   if (t.type === 'Penjualan') return Math.max(t.amount, sum((t.lines ?? []).map(l => l.qty * l.price)))
   if (t.type === 'Pemasukan' && t.flow !== 'financing') return t.amount
   return 0

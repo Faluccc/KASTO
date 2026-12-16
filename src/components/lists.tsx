@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { rupiah, type Item, type Transaction } from '../data'
-import { isIn, isOut, paid } from '../lib/finance'
+import { isIn, isNonCash, isOut, paid } from '../lib/finance'
 import { monthLabel, units } from '../lib/format'
 import { glossary } from '../glossary'
 import { txIcon } from '../navigation'
@@ -12,7 +12,7 @@ import { Badge, Empty, Tile } from './ui'
 
 export function TxList({ list, full = false, empty = 'Coba ubah filter atau catat transaksi baru.' }: { list: Transaction[]; full?: boolean; empty?: string }) {
   const { open } = useApp()
-  return <div className="record-list">{!list.length ? <Empty title="Belum ada transaksi." text={empty}/> : list.map(t => <button className="record" key={t.id} onClick={() => open('transaction', t.id)}><Tile name={txIcon[t.type]} tone={isIn(t) ? 'mint' : t.type === 'Transfer' ? 'blue' : 'rose'}/><span className="record-text"><strong>{t.title}</strong><small>{t.type} · {monthLabel(t.date, full)}{full && t.party ? ` · ${t.party}` : ''}</small></span><span className="record-amount"><strong className={isIn(t) ? 'text-success' : ''}>{isIn(t) ? '+' : isOut(t) ? '−' : ''}{rupiah(t.amount)}</strong><Badge tone={paid(t) < t.amount ? 'amber' : 'mint'}>{paid(t) < t.amount ? 'Belum lunas' : 'Selesai'}</Badge></span></button>)}</div>
+  return <div className="record-list">{!list.length ? <Empty title="Belum ada transaksi." text={empty}/> : list.map(t => <button className="record" key={t.id} onClick={() => open('transaction', t.id)}><Tile name={txIcon[t.type]} tone={isIn(t) ? 'mint' : t.type === 'Transfer' ? 'blue' : 'rose'}/><span className="record-text"><strong>{t.title}</strong><small>{t.type} · {monthLabel(t.date, full)}{full && t.party ? ` · ${t.party}` : ''}</small></span><span className="record-amount">{isNonCash(t) ? <><strong className="text-ink-soft">{rupiah(t.amount)}</strong><Badge tone="blue">Tanpa uang</Badge></> : <><strong className={isIn(t) ? 'text-success' : ''}>{isIn(t) ? '+' : isOut(t) ? '−' : ''}{rupiah(t.amount)}</strong><Badge tone={paid(t) < t.amount ? 'amber' : 'mint'}>{paid(t) < t.amount ? 'Belum lunas' : 'Selesai'}</Badge></>}</span></button>)}</div>
 }
 
 export function ItemList({ list }: { list: Item[] }) {

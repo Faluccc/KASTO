@@ -5,7 +5,12 @@ type Line = { item: string; qty: number; price: number }
 export type Funding = 'loan' | 'equity' | 'drawing'
 /** Anggaran bulanan: target penjualan dan batas pengeluaran per kategori (Rp per bulan). */
 export type Budget = { sales: number; spending: Record<string, number> }
-export type Transaction = { id: string; type: string; title: string; amount: number; date: string; paid?: number; party?: string; channel?: string; method?: string; category?: string; item?: string; qty?: number; cost?: number; lines?: Line[]; dueDate?: string; flow?: 'operation' | 'capex' | 'financing'; funding?: Funding; payments?: { date: string; amount: number }[] }
+export type Transaction = { id: string; type: string; title: string; amount: number; date: string; paid?: number; party?: string; channel?: string; method?: string; category?: string; item?: string; qty?: number; cost?: number; lines?: Line[]; dueDate?: string; flow?: 'operation' | 'capex' | 'financing'; funding?: Funding; payments?: { date: string; amount: number }[]
+  /**
+   * Catatan otomatis. 'stock': nilai barang dari Stok (stok awal, rusak, dipakai sendiri, selisih hitung), tanpa uang keluar/masuk.
+   * 'production': upah dan biaya produksi yang sudah masuk HPP produk, jadi bukan beban operasional. `ref` = id item atau produksi asalnya.
+   */
+  auto?: 'stock' | 'production'; ref?: string }
 type Material = { item: string; qty: number }
 export type Recipe = { id: string; name: string; product: string; ingredients: Material[] }
 export type Order = {

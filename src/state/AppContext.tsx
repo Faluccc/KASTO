@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent } from 'react'
+import { withOpeningStock } from '../lib/records'
 import { initialItems, initialTransactions, today, type Budget, type Order, type Recipe } from '../data'
 import { computeFinance } from '../lib/finance'
 import { monthLabel, subDate } from '../lib/format'
@@ -18,11 +19,15 @@ const noBudget: Budget = { sales: 0, spending: {} }
 const sampleBusiness = { name: '21 Snack Batam', category: 'Makanan & Minuman', type: 'Hybrid', address: 'Batam, Kepulauan Riau', phone: '081234567321' }
 const blankBusiness = { name: '', category: '', type: 'Hybrid', address: '', phone: '' }
 
+/** Data contoh dengan stok awal tercatat sebagai modal, sama seperti data asli. */
+const sampleTransactions = withOpeningStock(initialItems, initialTransactions)
+
 /** Semua state aplikasi, aksi navigasi, dan angka keuangan turunan. Dipakai sekali di App. */
+
 export function useKastoState() {
   const [page, setPage] = useState('Beranda')
   const [items, setItems] = useState(startsEmpty ? [] : initialItems)
-  const [transactions, setTransactions] = useState(startsEmpty ? [] : initialTransactions)
+  const [transactions, setTransactions] = useState(startsEmpty ? [] : sampleTransactions)
   const [business, setBusiness] = useState(startsEmpty ? blankBusiness : sampleBusiness)
   const [owner, setOwner] = useState(startsEmpty ? '' : 'Rizky Pratama')
   const [opening, setOpening] = useState(startsEmpty ? 0 : sampleOpening)
@@ -126,7 +131,7 @@ export function useKastoState() {
   /** Seperti done, tetapi toast menampilkan tombol Urungkan yang menjalankan evert. */
   const doneUndoable = (text: string, revert: () => void) => { setModal(null); setError(''); setUndo(() => revert); setNotice(text) }
   /** Isi aplikasi dengan data contoh (onboarding: Coba dengan data contoh). */
-  const loadSample = () => { setItems(initialItems); setTransactions(initialTransactions); setRecipes(sampleRecipes); setOrders([]); setPartners(samplePartners); setOpening(sampleOpening); setReserve(sampleReserve); setBudget(sampleBudget) }
+  const loadSample = () => { setItems(initialItems); setTransactions(sampleTransactions); setRecipes(sampleRecipes); setOrders([]); setPartners(samplePartners); setOpening(sampleOpening); setReserve(sampleReserve); setBudget(sampleBudget) }
   /** Kosongkan semua catatan (onboarding: Mulai dari awal). Saldo kas awal diisi dari konfigurasi. */
   const startEmpty = (openingCash: number) => { setItems([]); setTransactions([]); setRecipes([]); setOrders([]); setPartners([]); setOpening(openingCash); setReserve(0); setBudget(noBudget) }
   const runUndo = () => { undo?.(); setUndo(null); setNotice('Dikembalikan seperti semula.') }

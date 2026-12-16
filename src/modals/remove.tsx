@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { rupiah, today } from '../data'
-import { itemDeleteBlocker, itemUsage, itemsWithoutOrder, itemsWithoutTransaction, reinsert, restoreItems } from '../lib/records'
+import { autoRecordsOf, itemDeleteBlocker, itemUsage, itemsWithoutOrder, itemsWithoutTransaction, reinsert, restoreItems } from '../lib/records'
 import { units } from '../lib/format'
 import type { ModalBuilder } from './helpers'
 
@@ -17,6 +17,7 @@ export const removeModals: ModalBuilder = (app, { kind, id }, { form }) => {
   if (entity === 'tx') {
     const t = transactions.find(x => x.id === key)
     if (!t) return null
+    if (t.auto) return ['Catatan otomatis', <><p><strong>{t.title}</strong> · {rupiah(t.amount)}</p><p className="subtitle">{t.auto === 'production' ? 'Catatan ini dibuat otomatis dari upah dan biaya produksi. Hapus produksinya bila ingin membatalkan.' : 'Catatan ini dibuat otomatis dari perubahan stok, tanpa uang masuk atau keluar. Untuk membetulkannya, catat Tambah Stok atau Stok Keluar dengan alasan Koreksi hitung.'}</p></>]
     const effect = t.type === 'Penjualan' ? 'Barang yang terjual dikembalikan ke stok. Pastikan uang pelanggan sudah dikembalikan bila perlu.'
       : t.type === 'Pembelian' ? 'Barang dari pembelian ini ditarik dari stok.'
       : 'Saldo kas dan laporan dihitung ulang tanpa transaksi ini.'
@@ -43,11 +44,14 @@ export const removeModals: ModalBuilder = (app, { kind, id }, { form }) => {
       if ('error' in result) return setError(result.error)
       const touched = items.filter(i => result.items.find(n => n.id === i.id) !== i)
       const position = orders.findIndex(x => x.id === o.id)
+      const linked = autoRecordsOf(transactions, o.id)
       setItems(result.items)
       setOrders(prev => prev.filter(x => x.id !== o.id))
+      if (linked.length) setTransactions(prev => prev.filter(t => !linked.includes(t)))
       app.go('Produksi')
       doneUndoable('Produksi dihapus.', () => {
         setItems(prev => restoreItems(prev, touched))
+        if (linked.length) setTransactions(prev => [...linked.filter(t => !prev.some(p => p.id === t.id)), ...prev])
         setOrders(prev => reinsert(prev, o, position, x => x.id === o.id))
       })
     })
@@ -62,11 +66,14 @@ export const removeModals: ModalBuilder = (app, { kind, id }, { form }) => {
     return confirm('Hapus Item?', <><p><strong>{item.name}</strong> · {item.id}</p><p className="subtitle">{item.qty > 0 ? `Stok ${units(item.qty)} ${item.unit} senilai ${rupiah(item.qty * item.cost)} ikut hilang dari daftar Stok dan Neraca. ` : ''}{usage.ownRecipes.length ? `Resepnya (${usage.ownRecipes.map(r => r.name).join(', ')}) ikut terhapus.` : ''}</p></>, 'Hapus Item', () => {
       const position = items.findIndex(i => i.id === item.id)
       const ownRecipes = usage.ownRecipes
+      const linked = autoRecordsOf(transactions, item.id)
+      if (linked.length) setTransactions(prev => prev.filter(t => !linked.includes(t)))
       setItems(prev => prev.filter(i => i.id !== item.id))
       setRecipes(prev => prev.filter(r => r.product !== item.id))
       app.go('Stok')
       doneUndoable('Item dihapus.', () => {
         setItems(prev => reinsert(prev, item, position, i => i.id === item.id))
+        if (linked.length) setTransactions(prev => [...linked.filter(t => !prev.some(p => p.id === t.id)), ...prev])
         setRecipes(prev => [...prev, ...ownRecipes.filter(r => !prev.some(p => p.id === r.id))])
       })
     })

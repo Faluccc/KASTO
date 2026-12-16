@@ -143,3 +143,58 @@ export function findItems(items: Item[], term: string) {
   const hits = t ? items.filter(i => name(i).includes(t) || i.id.toLocaleLowerCase('id').includes(t)) : items
   return [...hits].sort((a, b) => Number(!!t && !name(a).startsWith(t)) - Number(!!t && !name(b).startsWith(t)) || a.name.localeCompare(b.name, 'id'))
 }
+
+// ---------- Catatan nilai barang dari Stok ----------
+
+/** Alasan stok masuk/keluar di form Stok. "Koreksi hitung" juga dipakai Catat Penyesuaian Stok. */
+export const STOCK_IN_REASONS = ['Stok awal', 'Bonus atau hadiah', 'Koreksi hitung']
+export const STOCK_OUT_REASONS = ['Rusak', 'Kedaluwarsa', 'Hilang', 'Dipakai sendiri', 'Koreksi hitung']
+
+/**
+ * Catatan nilai (tanpa uang) untuk perubahan stok di luar jual/beli/produksi, dinilai dengan biaya per satuan item:
+ * - Stok awal → setoran modal berupa persediaan (ekuitas).
+ * - Dipakai sendiri → prive.
+ * - Rusak, kedaluwarsa, hilang, alasan lain yang mengurangi → beban "Kerugian persediaan".
+ * - Koreksi hitung → "Selisih stok opname" (beban bila kurang, pendapatan lain bila lebih).
+ * - Bonus atau hadiah, alasan lain yang menambah → pendapatan lain "Bonus barang".
+ * Null bila nilainya nol (jumlah 0 atau biaya 0).
+ */
+export function stockAdjustment(item: Item, delta: number, reason: string, date = today(), id = `ADJ-${Date.now()}-${item.id}`): Transaction | null {
+  const value = Math.round(Math.abs(delta) * item.cost)
+  if (!value) return null
+  const label = reason.trim() || (delta > 0 ? 'Stok masuk' : 'Stok keluar')
+  const base = { id, date, amount: value, paid: value, auto: 'stock' as const, ref: item.id, title: `${label} · ${item.name} ${Math.round(Math.abs(delta) * 10000) / 10000} ${item.unit}` }
+  const r = label.toLocaleLowerCase('id')
+  if (delta > 0 && r.startsWith('stok awal')) return { ...base, type: 'Pemasukan', flow: 'financing', funding: 'equity', category: 'Modal persediaan' }
+  if (delta < 0 && r === 'dipakai sendiri') return { ...base, type: 'Pengeluaran', flow: 'financing', funding: 'drawing', category: 'Prive barang' }
+  if (r === 'koreksi hitung') return { ...base, type: delta > 0 ? 'Pemasukan' : 'Pengeluaran', flow: 'operation', category: 'Selisih stok opname' }
+  return delta > 0 ? { ...base, type: 'Pemasukan', flow: 'operation', category: 'Bonus barang' } : { ...base, type: 'Pengeluaran', flow: 'operation', category: 'Kerugian persediaan' }
+}
+
+/** Catatan modal untuk stok awal item baru (dari riwayat "Stok awal"), atau null bila tidak ada stok awal bernilai. */
+export const openingStockRecord = (item: Item, id?: string) => {
+  const opening = item.moves.find(m => m.delta > 0 && m.note.toLocaleLowerCase('id').startsWith('stok awal'))
+  return opening ? stockAdjustment(item, opening.delta, 'Stok awal', opening.date, id) : null
+}
+
+/**
+ * Upah dan biaya tambahan produksi sebagai uang keluar. Nilainya sudah masuk HPP produk, jadi
+ * di Laba Rugi tidak dihitung sebagai beban operasional (tidak terhitung dua kali), tetapi tetap mengurangi kas.
+ */
+export function productionCostRecord(order: { id: string; labor?: number; overhead?: number }, productName: string, method: string, date = today()): Transaction | null {
+  const amount = (order.labor || 0) + (order.overhead || 0)
+  if (!amount) return null
+  return { id: `PRC-${order.id}`, type: 'Pengeluaran', flow: 'operation', category: 'Biaya produksi', title: `Upah & biaya produksi · ${productName}`, amount, paid: amount, date, method, auto: 'production', ref: order.id }
+}
+
+/** Catatan otomatis yang ikut terhapus bersama item atau produksinya. */
+export const autoRecordsOf = (transactions: Transaction[], ref: string) => transactions.filter(t => t.auto && t.ref === ref)
+
+/**
+ * Tambahkan catatan modal untuk stok awal yang belum punya catatan otomatis (data versi 1 dan data contoh).
+ * Nilainya memakai biaya per satuan item saat ini.
+ */
+export function withOpeningStock(items: Item[], transactions: Transaction[]): Transaction[] {
+  const added = items.filter(i => !transactions.some(t => t.auto === 'stock' && t.ref === i.id)).map(i => openingStockRecord(i, `OPN-${i.id}`)).filter(t => t !== null)
+  return added.length ? [...transactions, ...added] : transactions
+}

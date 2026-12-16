@@ -58,6 +58,11 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
 - Laba Rugi: pendapatan penjualan = hanya Penjualan. Pemasukan selain pendanaan = "Pendapatan lain" (tidak ikut laba kotor, ikut laba bersih). Laba kotor = penjualan − HPP.
 - Piutang/Utang: laporan menampilkan semua tagihan yang masih terbuka per akhir periode, dari tanggal transaksi berapa pun.
 - Belanja aset (`flow: 'capex'`) dicatat sebagai aset tetap di Neraca, bukan beban. Belum ada penyusutan.
+- Catatan otomatis (`Transaction.auto`, `ref` = id item/produksi asalnya; tes di `stockAccounting.test.ts`):
+  - `auto: 'stock'` = nilai barang tanpa uang (`isNonCash`): tidak masuk kas, piutang/utang, Pengeluaran per Kategori, atau omzet pajak. Dibuat `stockAdjustment` dari alasan Stok: Stok awal → setoran modal (Modal persediaan); Dipakai sendiri → prive; Rusak/Kedaluwarsa/Hilang/lainnya → beban Kerugian persediaan; Koreksi hitung → Selisih stok opname (beban atau pendapatan lain); Bonus atau hadiah → pendapatan lain. Nilai = jumlah × biaya per satuan item.
+  - `auto: 'production'` = upah + biaya tambahan saat Catat Hasil Produksi (`productionCostRecord`): uang keluar sungguhan, tetapi bukan beban operasional karena sudah masuk HPP produk.
+  - Tidak bisa dihapus sendiri; ikut terhapus (dan diurungkan) bersama item atau produksinya. Retur pelanggan = hapus penjualannya.
+  - "Selisih catatan stok" di Neraca kini hanya untuk data tanpa catatan (data contoh lama, ubah biaya di Ubah Item).
 - Pendanaan (`flow: 'financing'`) punya `funding`:
   - `loan` (pinjaman): Pemasukan menambah kewajiban, Pengeluaran (bayar pokok) menguranginya. Bunga dicatat sebagai beban operasional.
   - `equity` (setoran modal pemilik): menambah ekuitas. Modal awal = "Saldo kas awal" di konfigurasi.
@@ -81,6 +86,7 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
 - Setiap perubahan harus lolos `npm run build` dan typecheck sebelum dianggap selesai.
 - Jangan mengubah perilaku perhitungan keuangan tanpa tes yang membuktikannya.
 - Buat commit kecil per perubahan logis dengan pesan yang jelas.
+- SAVE_VERSION 2: data versi 1 dilengkapi catatan modal untuk riwayat "Stok awal" (`withOpeningStock`), juga untuk data contoh.
 - Belum ada backend. Data usaha disimpan di perangkat (IndexedDB) lewat `src/lib/persist.ts` dan tetap ada setelah aplikasi ditutup; hilang bila aplikasi di-uninstall atau datanya dihapus. Ubah bentuk `SavedData` hanya dengan menaikkan `SAVE_VERSION` dan menambah migrasi di `parseSaved` (teruji di `persist.test.ts`).
 
 ## Aplikasi Android (APK)

@@ -82,7 +82,7 @@ src/
 android/             proyek Android: edisi "usaha" (kosong) dan "demo" (data contoh)
 ```
 
-Perhitungan keuangan dipisahkan dari tampilan supaya bisa diuji. Ada **156 tes** untuk laba rugi, neraca, arus kas, pajak, stok, penghapusan data, ekspor, dan penyimpanan.
+Perhitungan keuangan dipisahkan dari tampilan supaya bisa diuji. Ada **177 tes** untuk laba rugi, neraca, arus kas, pajak, stok, penghapusan data, ekspor, dan penyimpanan.
 
 ## Perjalanan pengembangan
 

@@ -1,4 +1,5 @@
 import type { Budget, Item, Order, Recipe, Transaction } from '../data.ts'
+import { withOpeningStock } from './records.ts'
 
 /**
  * Penyimpanan data di perangkat agar catatan tetap ada setelah aplikasi ditutup.
@@ -18,7 +19,7 @@ export type SavedData = {
 }
 
 /** Naikkan bila bentuk data berubah, lalu tambahkan migrasi di parseSaved. */
-export const SAVE_VERSION = 1
+export const SAVE_VERSION = 2
 type Envelope = { version: number; savedAt: string; data: SavedData }
 
 export function serialize(data: SavedData, savedAt = new Date().toISOString()) {
@@ -43,7 +44,10 @@ export function parseSaved(raw: string | null | undefined): { data: SavedData; s
   const ok = isList(d.items) && isList(d.transactions) && isList(d.recipes) && isList(d.orders) && isList(d.partners)
     && isObject(d.business) && isText(d.owner) && isNumber(d.opening) && isNumber(d.reserve) && isObject(d.budget) && isObject(d.prefs)
   if (!ok || !validRecords(d)) return null
-  return { data: d as unknown as SavedData, savedAt: isText(parsed.savedAt) ? parsed.savedAt as string : '' }
+  const data = d as unknown as SavedData
+  // Versi 2: stok awal dicatat sebagai modal (catatan otomatis 'stock'). Data versi 1 dilengkapi di sini.
+  if ((parsed.version as number) < 2) data.transactions = withOpeningStock(data.items, data.transactions)
+  return { data, savedAt: isText(parsed.savedAt) ? parsed.savedAt as string : '' }
 }
 
 /** Kolom wajib yang dipakai perhitungan. Data yang tidak memenuhinya ditolak agar aplikasi tidak macet. */
@@ -58,7 +62,8 @@ const validItem = (i: unknown) => has(i, ['id', 'name', 'type', 'category', 'uni
 const validTransaction = (t: unknown) => {
   if (!has(t, ['id', 'type', 'title', 'date'], ['amount'])) return false
   const r = t as Record<string, unknown>
-  return optional(r, ['party', 'channel', 'method', 'category', 'item', 'dueDate', 'flow', 'funding'], ['paid', 'qty', 'cost'])
+  return optional(r, ['party', 'channel', 'method', 'category', 'item', 'dueDate', 'flow', 'funding', 'ref'], ['paid', 'qty', 'cost'])
+    && (r.auto === undefined || r.auto === 'stock' || r.auto === 'production')
     && (r.lines === undefined || (isList(r.lines) && (r.lines as unknown[]).every(l => has(l, ['item'], ['qty', 'price']))))
     && (r.payments === undefined || (isList(r.payments) && (r.payments as unknown[]).every(x => has(x, ['date'], ['amount']))))
 }

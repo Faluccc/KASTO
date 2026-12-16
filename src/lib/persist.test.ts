@@ -81,3 +81,28 @@ describe('Data rusak tidak boleh membuat aplikasi macet', () => {
     assert.equal(newest(null, null), null)
   })
 })
+
+describe('Migrasi versi 2: stok awal menjadi modal', () => {
+  const v1 = (d: SavedData) => JSON.stringify({ version: 1, savedAt: '2026-12-01T00:00:00.000Z', data: d })
+  const withStock: SavedData = { ...data, items: [{ id: 'B01', name: 'Gula', type: 'Bahan Baku', category: 'Bahan', unit: 'kg', qty: 5, min: 0, cost: 15000, moves: [{ date: '2026-11-02', delta: 5, note: 'Stok awal' }] }], transactions: [] }
+
+  it('data versi 1: stok awal dicatat sebagai setoran modal berupa barang', () => {
+    const t = parseSaved(v1(withStock))!.data.transactions
+    assert.equal(t.length, 1)
+    assert.deepEqual({ id: t[0].id, amount: t[0].amount, funding: t[0].funding, auto: t[0].auto, ref: t[0].ref, date: t[0].date }, { id: 'OPN-B01', amount: 75_000, funding: 'equity', auto: 'stock', ref: 'B01', date: '2026-11-02' })
+  })
+  it('data versi 2 tidak dimigrasi ulang, dan simpan-baca tetap sama', () => {
+    const migrated = parseSaved(v1(withStock))!.data
+    assert.equal(SAVE_VERSION, 2)
+    assert.deepEqual(parseSaved(serialize(migrated))!.data.transactions, migrated.transactions)
+    assert.equal(parseSaved(serialize(withStock))!.data.transactions.length, 0)
+  })
+  it('item yang sudah punya catatan otomatis tidak dicatat dua kali', () => {
+    const own = { id: 'X', type: 'Pengeluaran', title: 'Rusak', amount: 1, date: '2026-11-03', auto: 'stock' as const, ref: 'B01' }
+    assert.equal(parseSaved(v1({ ...withStock, transactions: [own] }))!.data.transactions.length, 1)
+  })
+  it('nilai auto yang tidak dikenal ditolak', () => {
+    const bad = { ...withStock, transactions: [{ id: 'X', type: 'Pengeluaran', title: 'x', amount: 1, date: '2026-11-03', auto: 'lain' }] } as unknown as SavedData
+    assert.equal(parseSaved(serialize(bad)), null)
+  })
+})
