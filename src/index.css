@@ -338,7 +338,7 @@
   .dialog-header, .dialog-body { padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right)); }
   .form-stack { @apply grid gap-4; }
   .form-grid { @apply grid grid-cols-2 gap-3; }
-  .field { @apply grid min-w-0 gap-1.5 text-body font-medium; }
+  .field { @apply grid min-w-0 content-start gap-1.5 text-body font-medium; }
   .field > span:first-child { @apply text-ink-soft; }
   .field :is(input,select,textarea) { @apply w-full; }
   .field select { @apply pr-2; }
