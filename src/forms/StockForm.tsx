@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Item } from '../data'
 import { Icon, itemIcon } from '../components/Icon'
 import { Btn, Field } from '../components/ui'
+import { FilterChips } from '../components/lists'
 import { units as fmt } from '../lib/format'
 import { findItems, nameTaken, newStockItem } from '../lib/records'
 
@@ -31,6 +32,7 @@ type Props = {
  */
 export function StockForm({ mode, items, units, categories, produces, initial, cancel, purchase, move, create }: Props) {
   const [term, setTerm] = useState('')
+  const [kind, setKind] = useState('Semua')
   const [picked, setPicked] = useState<string | null>(initial ?? null)
   const [qty, setQty] = useState('')
   const [reason, setReason] = useState(mode === 'in' ? 'Stok awal' : 'Rusak')
@@ -40,10 +42,12 @@ export function StockForm({ mode, items, units, categories, produces, initial, c
   const set = (key: keyof typeof draft) => (value: string) => setDraft(d => ({ ...d, [key]: value }))
   const item = items.find(i => i.id === picked)
   const fresh = picked === 'new'
-  const matches = findItems(items, term).slice(0, 8)
+  const kinds = ['Semua', ...TYPES.map(([t]) => t).filter(t => items.some(i => i.type === t))]
+  const shown = kind === 'Semua' ? items : items.filter(i => i.type === kind)
+  const matches = findItems(shown, term).slice(0, 60)
   const exact = items.some(i => nameTaken([i], term))
   const choose = (id: string) => { setPicked(id); setError('') }
-  const startNew = () => { setDraft(d => ({ ...d, name: term.trim() })); choose('new') }
+  const startNew = () => { setDraft(d => ({ ...d, name: term.trim(), type: kind === 'Semua' ? d.type : kind })); choose('new') }
   const sells = draft.type !== 'Bahan Baku'
 
   const submit = () => {
@@ -68,6 +72,7 @@ export function StockForm({ mode, items, units, categories, produces, initial, c
   return <form className="form-stack" onSubmit={e => { e.preventDefault(); submit() }}>
     {!picked && <>
       <Field label="Barang"><input value={term} onChange={e => setTerm(e.target.value)} placeholder={mode === 'in' ? 'Ketik nama, atau pilih dari daftar' : 'Cari barang'} autoComplete="off" enterKeyHint="search"/></Field>
+      {kinds.length > 2 && <FilterChips label="Jenis barang" options={kinds} value={kind} set={setKind}/>}
       <div className="pick-list" role="list" aria-label="Pilih barang">
         {matches.map(i => <button type="button" role="listitem" className="record" key={i.id} onClick={() => choose(i.id)}>
           <span className="icon-tile violet"><Icon name={itemIcon(i.type)}/></span>
@@ -78,7 +83,7 @@ export function StockForm({ mode, items, units, categories, produces, initial, c
           <span className="icon-tile mint"><Icon name="plus"/></span>
           <span className="record-text"><strong>Tambah “{term.trim()}” sebagai barang baru</strong><small>Isi jenis, satuan, dan harganya</small></span>
         </button>}
-        {!matches.length && !(mode === 'in' && term.trim()) && <p className="subtitle mt-0 px-1">{items.length ? 'Barang tidak ditemukan. Coba kata lain.' : mode === 'in' ? 'Belum ada barang. Ketik nama barang pertamamu.' : 'Belum ada barang.'}</p>}
+        {!matches.length && !(mode === 'in' && term.trim()) && <p className="subtitle mt-0 px-1">{shown.length ? 'Barang tidak ditemukan. Coba kata lain.' : items.length ? `Belum ada ${kind}.` : mode === 'in' ? 'Belum ada barang. Ketik nama barang pertamamu.' : 'Belum ada barang.'}</p>}
       </div>
       {mode === 'in' && <p className="subtitle mt-0">Barang dibeli? <button type="button" className="text-link" onClick={purchase}>Catat Pembelian</button> agar kas dan HPP ikut tercatat.</p>}
     </>}
