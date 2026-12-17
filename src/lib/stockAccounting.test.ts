@@ -2,7 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Item, Transaction } from '../data.ts'
 import { balanceSheet, capitalChangeReport, cashEffect, cashMovements, expensesByCategory, openItemsAsOf, profitAndLoss, spendingReport, taxGrossOf } from './finance.ts'
-import { autoRecordsOf, openingStockRecord, productionCostRecord, stockAdjustment } from './records.ts'
+import { autoRecordsOf, openingStockRecord, productionCostRecord, productionLossRecord, stockAdjustment } from './records.ts'
 import { sum } from './format.ts'
 
 // Skenario yang sama dengan analisa laporan keuangan: angka yang benar menurut akuntansi akrual.
@@ -109,5 +109,25 @@ describe('Stok awal sebagai modal', () => {
     const list = [opening, labor, tx({ type: 'Penjualan', amount: 5 })]
     assert.deepEqual(autoRecordsOf(list, 'P01').map(t => t.id), ['OPN-P01'])
     assert.deepEqual(autoRecordsOf(list, 'PRD-1').map(t => t.id), ['PRC-PRD-1'])
+  })
+})
+
+describe('Bug hunting Desember 2026', () => {
+  it('produksi tanpa unit bagus: seluruh biaya jadi beban Kerugian produksi', () => {
+    // Bahan 2.740 terpakai, upah 20.000 dibayar, 0 unit bagus.
+    const order = { id: 'PRD-9', good: 0, total: 22_740, labor: 20_000 }
+    const labor = productionCostRecord(order, 'Keripik', 'Kas Tunai', DAY)!
+    const loss = productionLossRecord(order, 'Keripik', DAY)!
+    assert.deepEqual({ id: loss.id, amount: loss.amount, category: loss.category, auto: loss.auto, ref: loss.ref }, { id: 'LOSS-PRD-9', amount: 22_740, category: 'Kerugian produksi', auto: 'stock', ref: 'PRD-9' })
+    const list = [tx({ type: 'Pembelian', amount: 2_740 }), labor, loss]
+    const { pnl, cash, sheet } = books(list, 0)
+    assert.equal(pnl.netProfit, -22_740)
+    assert.equal(cash, OPENING - 2_740 - 20_000)
+    assert.equal(sheet.equity.stockDifference, 0)
+    assert.deepEqual(autoRecordsOf(list, 'PRD-9').map(t => t.id).sort(), ['LOSS-PRD-9', 'PRC-PRD-9'])
+  })
+  it('produksi dengan unit bagus tidak dicatat sebagai kerugian', () => {
+    assert.equal(productionLossRecord({ id: 'P', good: 1, total: 5000 }, 'K'), null)
+    assert.equal(productionLossRecord({ id: 'P', good: 0, total: 0 }, 'K'), null)
   })
 })

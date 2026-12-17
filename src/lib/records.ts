@@ -187,6 +187,16 @@ export function productionCostRecord(order: { id: string; labor?: number; overhe
   return { id: `PRC-${order.id}`, type: 'Pengeluaran', flow: 'operation', category: 'Biaya produksi', title: `Upah & biaya produksi · ${productName}`, amount, paid: amount, date, method, auto: 'production', ref: order.id }
 }
 
+/**
+ * Produksi tanpa satu pun unit bagus: bahan yang terpakai dan upah/biaya tambahan tidak menjadi persediaan,
+ * jadi seluruh biayanya dicatat sebagai beban "Kerugian produksi" (tanpa uang; upahnya sudah tercatat sebagai uang keluar).
+ */
+export function productionLossRecord(order: { id: string; good?: number; total?: number }, productName: string, date = today()): Transaction | null {
+  const amount = Math.round(order.total || 0)
+  if ((order.good || 0) > 0 || !amount) return null
+  return { id: `LOSS-${order.id}`, type: 'Pengeluaran', flow: 'operation', category: 'Kerugian produksi', title: `Produksi gagal · ${productName}`, amount, paid: amount, date, auto: 'stock', ref: order.id }
+}
+
 /** Catatan otomatis yang ikut terhapus bersama item atau produksinya. */
 export const autoRecordsOf = (transactions: Transaction[], ref: string) => transactions.filter(t => t.auto && t.ref === ref)
 

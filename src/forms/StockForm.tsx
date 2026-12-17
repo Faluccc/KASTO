@@ -4,6 +4,7 @@ import { Icon, itemIcon } from '../components/Icon'
 import { Btn, Field } from '../components/ui'
 import { FilterChips } from '../components/lists'
 import { units as fmt } from '../lib/format'
+import { fitStock } from '../lib/stock'
 import { findItems, nameTaken, newStockItem, STOCK_IN_REASONS as IN_REASONS, STOCK_OUT_REASONS as OUT_REASONS } from '../lib/records'
 
 /** Dampak tiap alasan ke laporan, ditampilkan di bawah pilihan alasan. */
@@ -70,9 +71,10 @@ export function StockForm({ mode, items, units, categories, produces, initial, c
     }
     if (!item) return setError('Pilih barang dari daftar, atau ketik nama barang baru.')
     if (!(amount > 0)) return setError('Isi jumlah lebih dari 0.')
-    if (mode === 'out' && amount > item.qty) return setError(`Stok ${item.name} hanya ${fmt(item.qty)} ${item.unit}.`)
+    const take = mode === 'out' ? fitStock(amount, item.qty) : amount
+    if (mode === 'out' && take > item.qty) return setError(`Stok ${item.name} hanya ${fmt(item.qty)} ${item.unit}.`)
     if (!reason.trim()) return setError('Pilih atau ketik alasannya.')
-    move(item.id, mode === 'in' ? amount : -amount, reason.trim())
+    move(item.id, mode === 'in' ? take : -take, reason.trim())
   }
 
   return <form className="form-stack" onSubmit={e => { e.preventDefault(); submit() }}>

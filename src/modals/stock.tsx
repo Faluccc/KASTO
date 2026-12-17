@@ -2,7 +2,7 @@ import { rupiah, today, type Item } from '../data'
 import { itemIcon } from '../components/Icon'
 import { Badge, Btn, DangerZone, Field, Tile } from '../components/ui'
 import { monthLabel, units } from '../lib/format'
-import { moveItem as move } from '../lib/stock'
+import { moveItem as move, sameQty } from '../lib/stock'
 import { knownUnits, nameTaken, nextSku, openingStockRecord, stockAdjustment } from '../lib/records'
 import { UnitInput } from '../forms/RecipeForm'
 import { StockForm } from '../forms/StockForm'
@@ -31,6 +31,6 @@ export const stockModals: ModalBuilder = (app, { kind, id }, { form, row }) => {
       move={(target, delta, note) => { const it = items.find(i => i.id === target); if (it) record(stockAdjustment(it, delta, note)); setItems(prev => prev.map(i => i.id === target ? move(i, delta, note) : i)); if (item) { setNotice('Stok berhasil diperbarui.'); open('item-detail', item.id) } else done('Stok berhasil diperbarui.') }}
       create={(made, recipe) => { setItems(prev => [...prev, made]); record(openingStockRecord(made)); if (recipe) { setNotice(`${made.name} ditambahkan. Sekarang isi resepnya.`); open('recipe-for', made.id) } else done(`${made.name} ditambahkan ke stok.`) }}/>]
   }
-  if (kind === 'adjust' && item) return ['Catat Penyesuaian Stok', form(<><p className="subtitle">{item.name} · Tersedia {units(item.qty)} {item.unit}</p><Field label={`${kind === 'adjust' ? 'Jumlah stok aktual' : 'Jumlah'} (${item.unit})`}><input name="qty" type="number" step="any" min={kind === 'adjust' ? 0 : .001} required/></Field><Field label="Alasan"><input name="note" required placeholder="Contoh: Hasil hitung fisik"/></Field></>, (v,n) => { const delta = kind === 'adjust' ? n('qty') - item.qty : kind === 'out' ? -n('qty') : n('qty'); if (item.qty + delta < 0) return setError('Jumlah keluar melebihi stok yang tersedia.'); record(stockAdjustment(item, delta, 'Koreksi hitung')); setItems(prev => prev.map(i => i.id === id ? move(i, delta, v('note')) : i)); setNotice('Stok berhasil diperbarui.'); open('item-detail', id) })]
+  if (kind === 'adjust' && item) return ['Catat Penyesuaian Stok', form(<><p className="subtitle">{item.name} · Tersedia {units(item.qty)} {item.unit}</p><Field label={`Jumlah stok aktual (${item.unit})`}><input name="qty" type="number" step="any" min="0" required/></Field><Field label="Alasan"><input name="note" required placeholder="Contoh: Hasil hitung fisik"/></Field></>, (v,n) => { if (sameQty(n('qty'), item.qty)) { setNotice('Stok sudah sesuai, tidak ada yang diubah.'); return open('item-detail', item.id) } const delta = n('qty') - item.qty; if (item.qty + delta < 0) return setError('Jumlah keluar melebihi stok yang tersedia.'); record(stockAdjustment(item, delta, 'Koreksi hitung')); setItems(prev => prev.map(i => i.id === id ? move(i, delta, v('note')) : i)); setNotice('Stok berhasil diperbarui.'); open('item-detail', id) })]
   return null
 }

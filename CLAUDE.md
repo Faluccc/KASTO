@@ -37,6 +37,7 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
 - Produk baru (jenis makanan baru) dibuat bersama resepnya lewat pilihan **+ Produk baru…** di form Resep atau Catat Produksi, atau tombol **Produk Baru** di layar Produksi. SKU otomatis (`nextSku`), stok awal 0.
 - Layar Stok: tombol **Tambah Stok** dan **Stok Keluar** (`forms/StockForm.tsx`). Satu kolom Barang dengan filter jenis (FilterChips, default Semua): ketik untuk mencari lalu pilih barang yang ada, atau jadikan ketikan itu barang baru (jenis lewat kartu, satuan/alasan/kategori lewat chip yang tetap bisa diketik; `newStockItem`, `findItems` di records.ts). Produk Jadi baru untuk usaha produksi bisa langsung lanjut ke form resep. Form Ubah Item lama tetap dipakai untuk mengubah barang.
 - Bahan baku baru dibuat sendiri dari form resep lewat **+ Bahan baru…** (nama, satuan, harga per satuan, stok yang sudah ada), tanpa daftar bawaan (`newMaterial`). Satuan selalu isian bebas (`UnitInput`) dengan saran dari preferensi dan item yang ada (`knownUnits`), bukan `<select>` tetap. Di Tambah Item, SKU dan kategori opsional.
+- Jumlah stok tampil dibulatkan 2 desimal. Jumlah keluar yang diketik dari angka tampilan dianggap mengambil semua sisa (`fitStock`), dan penyesuaian ke angka yang sama tidak mengubah apa pun (`sameQty`), di `lib/stock.ts`.
 - Tombol kembali Android: lembar ditutup dulu, lalu kembali ke Beranda (sudah ditangani di `AppContext`).
 - Istilah keuangan dijelaskan lewat `Term` (ikon i) dengan teks di `src/glossary.ts`.
 
@@ -61,6 +62,7 @@ Perintah: `pnpm build`, `pnpm typecheck`, `pnpm test` (Node 22 dan pnpm 10 via c
 - Catatan otomatis (`Transaction.auto`, `ref` = id item/produksi asalnya; tes di `stockAccounting.test.ts`):
   - `auto: 'stock'` = nilai barang tanpa uang (`isNonCash`): tidak masuk kas, piutang/utang, Pengeluaran per Kategori, atau omzet pajak. Dibuat `stockAdjustment` dari alasan Stok: Stok awal → setoran modal (Modal persediaan); Dipakai sendiri → prive; Rusak/Kedaluwarsa/Hilang/lainnya → beban Kerugian persediaan; Koreksi hitung → Selisih stok opname (beban atau pendapatan lain); Bonus atau hadiah → pendapatan lain. Nilai = jumlah × biaya per satuan item.
   - `auto: 'production'` = upah + biaya tambahan saat Catat Hasil Produksi (`productionCostRecord`): uang keluar sungguhan, tetapi bukan beban operasional karena sudah masuk HPP produk.
+  - Produksi dengan 0 unit bagus: seluruh biaya batch (bahan + upah) dicatat sebagai beban "Kerugian produksi" (`productionLossRecord`, `auto: 'stock'`, ref = produksi).
   - Tidak bisa dihapus sendiri; ikut terhapus (dan diurungkan) bersama item atau produksinya. Retur pelanggan = hapus penjualannya.
   - "Selisih catatan stok" di Neraca kini hanya untuk data tanpa catatan (data contoh lama, ubah biaya di Ubah Item).
 - Pendanaan (`flow: 'financing'`) punya `funding`:

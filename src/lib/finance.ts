@@ -403,12 +403,14 @@ export const qtyAsOf = (item: Item, asOf: string) => item.qty - sum(item.moves.f
 
 /**
  * Unit keluar pada rentang `from`–`to`: semua pengurangan (terjual, dipakai produksi, rusak),
- * dikurangi stok yang kembali karena pembatalan (pergerakan bertanda "Koreksi").
+ * dikurangi stok yang kembali karena transaksi/produksi dihapus (pergerakan "Hapus …", atau "Koreksi …" di data lama).
+ * Penarikan stok karena pembelian/produksi dihapus bukan barang keluar.
  */
+const isUndo = (note: string) => note.startsWith('Hapus ') || (note.startsWith('Koreksi') && !note.startsWith('Koreksi hitung'))
 export function unitsOut(item: Item, from: string, to: string) {
   const moves = item.moves.filter(m => m.date >= from && m.date <= to)
-  const out = sum(moves.filter(m => m.delta < 0).map(m => -m.delta))
-  const returned = sum(moves.filter(m => m.delta > 0 && m.note.startsWith('Koreksi')).map(m => m.delta))
+  const out = sum(moves.filter(m => m.delta < 0 && !m.note.startsWith('Hapus ')).map(m => -m.delta))
+  const returned = sum(moves.filter(m => m.delta > 0 && isUndo(m.note)).map(m => m.delta))
   return Math.max(0, out - returned)
 }
 
