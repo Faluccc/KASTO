@@ -5,7 +5,7 @@ import { computeFinance } from '../lib/finance'
 import { monthLabel, subDate } from '../lib/format'
 import { navFor } from '../navigation'
 import { startsEmpty } from '../edition'
-import { loadRaw, parseSaved, requestPersistence, saveNow, saveRaw, serialize, type SavedData } from '../lib/persist'
+import { loadRaw, parseSaved, requestPersistence, saveNow, saveRaw, serialize, type SavedData, needsSetup } from '../lib/persist'
 
 export type Modal = { kind: string; id?: string }
 export type FormReader = (v: (key: string) => string, n: (key: string) => number) => void
@@ -81,6 +81,7 @@ export function useKastoState() {
       if (saved) {
         applyData(saved.data)
         setSavedAt(saved.savedAt)
+        if (startsEmpty && needsSetup(saved.data)) setModal({ kind: 'setup' })
       } else if (raw || failed) {
         setSaveBlocked(true)
         setNotice(failed ? 'Penyimpanan HP tidak bisa dibaca. Tutup lalu buka lagi aplikasinya; catatan baru belum disimpan agar data lama tidak tertimpa.' : 'Data tersimpan tidak bisa dibaca. Catatan baru belum disimpan agar data lama tidak tertimpa. Simpan salinannya di Pengaturan > Penyimpanan Data.')

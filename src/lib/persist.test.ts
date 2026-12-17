@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { initialItems, initialTransactions } from '../data.ts'
-import { backupFileName, backupSummary, byteSize, daysSinceBackup, needsBackup, newest, parseSaved, SAVE_VERSION, serialize, type SavedData } from './persist.ts'
+import { backupFileName, backupSummary, byteSize, daysSinceBackup, needsBackup, needsSetup, newest, parseSaved, SAVE_VERSION, serialize, type SavedData } from './persist.ts'
 
 const data: SavedData = {
   items: initialItems, transactions: initialTransactions, recipes: [], orders: [], partners: [{ name: 'UD Uji', type: 'Supplier' }],
@@ -104,5 +104,17 @@ describe('Migrasi versi 2: stok awal menjadi modal', () => {
   it('nilai auto yang tidak dikenal ditolak', () => {
     const bad = { ...withStock, transactions: [{ id: 'X', type: 'Pengeluaran', title: 'x', amount: 1, date: '2026-11-03', auto: 'lain' }] } as unknown as SavedData
     assert.equal(parseSaved(serialize(bad)), null)
+  })
+})
+
+describe('Pengisian awal edisi usaha', () => {
+  const blank = { business: { name: '', category: '', type: 'Hybrid', address: '', phone: '' }, items: [], transactions: [] }
+  it('data kosong yang tersimpan sebelum Profil Bisnis diisi: buka lagi pengisian awal', () => {
+    assert.equal(needsSetup(blank), true)
+  })
+  it('sudah ada nama usaha atau catatan: tidak dibuka lagi', () => {
+    assert.equal(needsSetup({ ...blank, business: { ...blank.business, name: 'Warung Sari' } }), false)
+    assert.equal(needsSetup({ ...blank, items: initialItems.slice(0, 1) }), false)
+    assert.equal(needsSetup({ ...blank, transactions: initialTransactions.slice(0, 1) }), false)
   })
 })

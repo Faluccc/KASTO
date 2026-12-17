@@ -50,7 +50,7 @@ export function Dialog({ title, close, full, children, feedback }: { title: stri
     return () => { d?.close(); if (opener?.isConnected && !opener.closest('dialog')) opener.focus() }
   }, [])
   return <dialog ref={ref} className={`dialog${full ? ' dialog-full' : ''}`} aria-labelledby="modal-heading" onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === e.currentTarget) close() }}>
-    <header className="dialog-header"><h2 id="modal-heading">{title}</h2><button className="icon-button" aria-label="Tutup" autoFocus onClick={close}><Icon name="close"/></button></header>
+    <header className="dialog-header"><h2 id="modal-heading">{title}</h2><button type="button" className="icon-button" aria-label="Tutup" autoFocus onClick={close}><Icon name="close"/></button></header>
     <div className="dialog-body">{children}</div>{feedback}
   </dialog>
 }

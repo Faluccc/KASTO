@@ -207,3 +207,10 @@ export function needsBackup(data: Pick<SavedData, 'transactions' | 'items' | 'la
   const days = daysSinceBackup(data.lastBackup, today)
   return days === null || days >= BACKUP_REMINDER_DAYS
 }
+
+/**
+ * Pengisian awal belum selesai: data kosong sudah tersimpan (aplikasi ditutup di layar Profil Bisnis),
+ * tetapi nama usaha belum diisi dan belum ada catatan apa pun. Edisi usaha membuka Profil Bisnis lagi.
+ */
+export const needsSetup = (d: Pick<SavedData, 'business' | 'items' | 'transactions'>) =>
+  !d.business.name.trim() && !d.items.length && !d.transactions.length
