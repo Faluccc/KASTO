@@ -11,7 +11,7 @@ import { transactionModals } from './transactions'
 const builders = [backupModals, removeModals, transactionModals, menuModals, stockModals, productionModals, settingsModals]
 
 /** Modal yang tampil layar penuh (bukan bottom sheet). */
-export const fullScreenModals = ['splash','welcome','register','login','forgot','setup','configuration','pos']
+export const fullScreenModals = ['splash','welcome','setup','configuration','pos']
 
 /** Judul dan isi modal yang sedang terbuka, atau null bila tidak ada / data tidak ditemukan. */
 export function modalContent(app: AppState): ModalResult | null {

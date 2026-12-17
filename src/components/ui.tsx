@@ -61,4 +61,3 @@ export function Avatar({ name }: { name: string }) { return <span className="ava
 
 export function Search({ value, set, placeholder }: { value: string; set: (v: string) => void; placeholder: string }) { return <label className="search"><Icon name="search" size={18}/><input type="search" aria-label={placeholder} placeholder={placeholder} value={value} onChange={e => set(e.target.value)}/></label> }
 
-export function Password({ label, name }: { label: string; name: string }) { const [show, setShow] = useState(false); return <Field label={label}><span className="password"><input name={name} type={show ? 'text' : 'password'} minLength={8} required placeholder="Minimal 8 karakter"/><button type="button" className="icon-button" aria-label={`${show ? 'Sembunyikan' : 'Tampilkan'} ${label.toLowerCase()}`} aria-pressed={show} onClick={() => setShow(!show)}><Icon name="eye" size={19}/></button></span></Field> }

@@ -367,7 +367,6 @@
   .pos-grid button { @apply grid min-h-24 justify-items-start gap-1 rounded-lg border border-line p-3 text-left hover:border-primary-border; }
   .pos-grid button svg { @apply text-primary; }
   .pos-grid button span { @apply text-muted; }
-  .password { @apply flex min-w-0 items-center gap-1; }
   .toast {
     @apply fixed inset-x-0 z-30 mx-auto flex items-center gap-2 rounded-xl bg-toast pl-3 text-body font-medium text-on-primary shadow-md;
     width: calc(min(100%, var(--app-width)) - 2 * var(--gutter));
